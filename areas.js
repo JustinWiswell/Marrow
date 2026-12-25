@@ -28,8 +28,12 @@ export const AREAS=[
   spawn:S({shrimp:[[11,2.4],[18,4],[26,2],[40,3],[50,-1],[59,-2],[90,-1],[101,2.6]],crawler:[[22],[48],[60],[88],[104]],jelly:[[54,1],[92,1.4]],rival:[[16,3],[30,4],[44,1.6],[56,-1],[94,.4]],hunter:[[78,-1.2]]})},
  {id:'crater',dark:0.75,name:"Ironjaw's Crater",line:'The largest light came down here.',boss:1,len:58,nests:[5,17],tint:{water:['#4a3a7a',.45],far:['#2c2a4c',.6],mid:['#241f3c',.6]},map:['#0a0912','#1e1a30','#3c3458','#6a5f8c'],
   floor:x=>swell(x)*(1-smooth(20,26,x)),currents:[],spawn:S({shrimp:[[10,2.6],[13,3.6],[21,2.6]]})}];
-// every outer area ends in a lair: flat ground, a nest just before it, and the creature that owns the place
-for(const a of AREAS)if(!a.boss){const f=a.floor,o=a.len;a.lair=[o+4,o+27];a.len=o+31;a.nests=[...a.nests,o-2];a.floor=x=>f(x)*(1-smooth(o-3,o+3,x))}
+// Every outer area ends in a lair: a nest, then flat ground held by a rival, with the crystal behind it or grown into it.
+// hide 'wall': the crystal stands behind the far wall, which falls with the rival. hide 'body': the rival carries it, and drops it.
+// hide 'lure': the trench goes on past its rival, to a light that turns out to belong to something else.
+const HIDE={reef:'wall',lily:'body',vents:'wall',caves:'body',drift:'wall',trench:'lure'};
+for(const a of AREAS)if(!a.boss){const f=a.floor,o=a.len,h=a.hide=HIDE[a.id];a.lair=[o+4,o+27];a.nests=[...a.nests,o-2];a.len=o+(h==='wall'?40:h==='body'?31:71);a.cry=h==='wall'?o+33:h==='body'?o+17:o+50;
+ if(h==='lure'){a.deep=[o+41,o+67];a.nests.push(o+34)}a.floor=x=>f(x)*(1-smooth(o-3,o+3,x))-(h==='lure'?1.7*smooth(o+36,o+43,x):0)+.12*Math.sin(x*.9)*smooth(o,o+3,x)}
 // map places, in map pixels: the ring starts at the reef on the left and runs clockwise
 export const MAP={w:860,h:440,x:430,y:226,r:112};
 AREAS.forEach((a,i)=>{const t=Math.PI-i*Math.PI/3;a.mx=MAP.x+(a.boss?0:Math.cos(t)*MAP.r);a.my=MAP.y-(a.boss?0:Math.sin(t)*MAP.r)});

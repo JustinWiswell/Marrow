@@ -1,8 +1,8 @@
 // Marrow, chapter 1: the fish. Seven areas joined by a sea map
-import {T,PI,lerp,clamp,rnd,paint,grower,FOES,meatModel,marrowModel,time,beat} from './models.js';
+import {T,PI,lerp,clamp,rnd,paint,grower,FOES,angler,meatModel,marrowModel,time,beat} from './models.js';
 import {PARTS,STAGES,look} from './evolve.js';
 import {AREAS,MAP,WORD,NEED} from './areas.js';
-import {RIVALS,rival} from './rivals.js';
+import {RIVALS,GLOAM,rival} from './rivals.js';
 import {CRY,GLOW,wreck,watcherArt,seaMap} from './sites.js';
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a));return k*k*(3-2*k)},hyp=Math.hypot;
@@ -87,7 +87,7 @@ const cv=$('#c'),cx=cv.getContext('2d');let cL=0,cT=0;const grid=v=>Math.round(v
 function eggs(g,n,on){const c=sx(n),b=bed(n*U)-cT,t=time.value,glow=on?.5+.5*Math.sin(t*3):0;for(let i=0;i<5;i++){const x=c+(i-2)*12,y=b-7-(i%2)*4;for(const[r,h,k]of[[6,8,'#1c120c'],[5,7,on?(glow>.5?'#f0a040':'#c4803a'):'#987347'],[3,5,on?'#ffd890':'#c4a06a']]){g.fillStyle=k;for(let j=-h;j<=h;j++){const w=Math.round(r*Math.sqrt(1-(j/h)**2));g.fillRect(x-w-(r===3?1:0),y+j-(r===3?1:0),w*2+1,1)}}g.fillStyle='#fff0c8';g.fillRect(x-3,y-4,2,2)}}
 function drawWorld(){const g=cx,t=time.value,sh=calm?0:view.shake,jx=sh>0?Math.round((rnd()-.5)*7*sh):0,jy=sh>0?Math.round((rnd()-.5)*7*sh):0;cL=Math.round(view.x*U-W/2)+jx;cT=Math.round(-view.y*U-H/2)+jy;const dip=Math.max(0,cT+190-(H-234)*-.5|0);
  g.drawImage(sky,0,0);const tile=(im,k,y)=>{const w=im.width,o=((Math.round(cL*k)%w)+w)%w;for(let x=-o;x<W;x+=w)g.drawImage(im,x,y)};
- const py=k=>-Math.min(66,Math.round(clamp((cT+H-60)*k,0,66)));tile(far,.14,py(.12));drawSchool(g);drawWatcher(g);const my=py(.3);
+ const py=k=>-Math.min(66,Math.round(clamp((cT+H-60)*k,0,66)));tile(far,.14,py(.12));drawSchool(g);drawWatcher(g);drawShade(g);const my=py(.3);
  for(const v of vents){const x=((v.x-cL*.42)%WW+WW)%WW-(((v.x-cL*.42)%WW+WW)%WW>W+80?WW:0);if(x<-60||x>W+60)continue;for(let i=0;i<24;i++){const k=(i/24+t*.09+v.x*.01)%1,r=2+k*13,X=Math.round(x+Math.sin(k*7+i+t*.4)*k*11+k*k*26),Y=Math.round(v.y+my-k*95),q=Math.max(1,Math.round(r/2));g.fillStyle=k<.07?'#b8330f':k<.13?'#6b160c':i%3?'#0c181d':'#17282b';for(let j=-q;j<=q;j++){if(k>.55&&(Y+j)&1&&Math.abs(j)>q*.3)continue;const w=Math.round(Math.sqrt(q*q-j*j));g.fillRect(X-w,Y+j,w*2+1,1)}}}
  tile(mid,.42,my);
  const top=syy(TOP);if(top>-4){for(let y=0;y<top-1;y++){g.fillStyle=RAMP.air[Math.floor(clamp(4-(top-y)*.09,0,4))];g.fillRect(0,y,W,1)}for(let x=0;x<W;x+=2){const X=x+cL,w=Math.round(Math.sin(X*.05+t*1.4)*1.6+Math.sin(X*.13-t)*1.1);g.fillStyle='#74713f';g.fillRect(x,top+w-1,2,3);g.fillStyle=(X>>1)%5<2?'#d2b47c':'#a88250';g.fillRect(x,top+w-1,2,1)}}
@@ -111,12 +111,19 @@ function drawWorld(){const g=cx,t=time.value,sh=calm?0:view.shake,jx=sh>0?Math.r
  g.fillStyle='#74713f';for(const[a,b,k]of SNOW){const x=((a-cL*(.5+k)-t*4)%(W+20)+W+20)%(W+20)|0,y=((b-cT*(.5+k)+t*(5+k*7))%H+H)%H|0;if(k>.4||(x+y)%2)g.fillRect(x,y,1,1)}
  if(cT+H<bed(view.x*U)+80)tile(front,1.5,0)}
 // the crystal and the wreck it came in. pass 0 is behind the bed, pass 1 in front of it
-function drawSite(g,pass){const X=A.cry??41,x=sx(X),b=bed(X*U)-cT,t=time.value;if(x<-260||x>W+260)return;
+function drawSite(g,pass){const X=pass&&A.cry?gem.x:A.cry??41,x=sx(X),b=bed(X*U)-cT-(pass&&A.cry?Math.round(gem.y*U):0),t=time.value;if(!pass&&deep.halo>.02){const n=Math.round(150+250*deep.halo),lx=syy(deep.ly);g.globalAlpha=1;g.drawImage(shadeGlow(),Math.round(sx(deep.lx)-n+120*deep.halo),lx-Math.round(n*.62),n*2,Math.round(n*1.24))}
+ if(!pass&&deep.live&&deep.st!=='dying')g.drawImage(GLOW[calm?1:Math.round(1+Math.sin(t*2.2))],sx(deep.lx)-100,syy(deep.ly)-100);
+ if(x<-260||x>W+260)return;if(pass&&A.cry&&!gem.show)return;
  if(!pass){const w=A.art??=wreck(AREAS.indexOf(A));g.drawImage(w,x-(A.boss?115:138),b-84);if(!A.boss)return}else if(A.boss)return;
  const lit=A.boss?G.beat?0:1:!G.cry[A.slot],k=A.boss?'big':'',im=CRY[k?(lit?'bigLit':'bigDim'):lit?'lit':'dim'];if(lit){const q=GLOW[calm?1:Math.round(1+Math.sin(t*2.2))];g.drawImage(q,x-100,b-136)}
  const j=siteHit>0?Math.round((rnd()-.5)*5):0;g.drawImage(im,x-(im.width>>1)+j,b-im.height+9);if(lit&&!calm)for(let i=0;i<7;i++){const u=(t*.22+i/7)%1;g.fillStyle=i%2?'#a8f2ff':'#39c4e8';g.fillRect(Math.round(x+Math.sin(i*2.4+t*.6)*(20+i*4)),Math.round(b-8-u*96),1,u<.7?2:1)}}
 // something keeps an eye on the experiment: a hard black shape far off, just after a crystal is taken
 let siteHit=0,watcher=null;function drawWatcher(g){const w=watcher;if(!w)return;const t=w.t,go=smooth(5.2,6.6,t),x=Math.round(lerp(W+60,W*.66,smooth(0,2.6,t))+go*W*.5),y=Math.round(H*.2+Math.sin(t*1.3)*3-go*go*H*.6);g.drawImage(watcherArt,x-46,y);for(let i=-1;i<2;i++){g.fillStyle=t>2.6&&t<5.2?(Math.floor(t*5)%3===i+1?'#ffffff':'#17708c'):'#39c4e8';g.fillRect(x+i*18-1,y+9,3,2)}}
+// a wide, faint light behind the giant, so that his outline reads before he does
+let halo=null;const shadeGlow=()=>halo??=(()=>{const L=new Layer(400,248,0,0,false),A1=hex('#1d4a5e'),A2=hex('#133042');for(let y=0;y<248;y++)for(let x=0;x<400;x++){const d=hyp((x-200)/200,(y-124)/124),k=1-d;if(k>bay(x,y)*1.05)L.set(x,y,k>.5?A1:A2)}return L.canvas()})();
+// long before you meet him, something the size of a hill goes by in the dark, with one small light in front
+let pass=null,shape=null;function drawShade(g){if(!pass)return;if(!shape||shape.width!==W){const f=deep.body??=angler(),s=new T.Scene(),c=new T.OrthographicCamera(0,W/U,0,-H/U,-60,60);s.add(f.root);const was=f.lit.uR.value;f.lit.uR.value=0;f.eyeM.emissiveIntensity=0;f.show(true);f.root.visible=true;f.root.scale.setScalar(2.5);f.root.position.set(W/U*.5,-H/U*.52,0);f.root.rotation.set(0,PI+.2,0);f.lure.visible=false;f.update(0,{open:.1});sprites(s,c);const k=document.createElement('canvas');k.width=W;k.height=H;const q=k.getContext('2d');q.drawImage(gl.domElement,0,0);q.globalCompositeOperation='source-in';q.fillStyle='#07090f';q.fillRect(0,0,W,H);shape=k;f.lure.visible=true;f.lit.uR.value=was;s.remove(f.root);if(deep.live){world.add(f.root);f.show(deep.st!=='lure');deepDraw(0)}}
+ const x=Math.round(W*1.25-pass.t*W*.16),y=Math.round(H*.02+Math.sin(pass.t*.8)*4);g.drawImage(shape,x-W/2,y);const lx=x-Math.round(2.05*2.5*U*.95),ly=y+Math.round(H*.52-.2*2.5*U);g.fillStyle='#17708c';g.fillRect(lx-2,ly-3,5,7);g.fillStyle=Math.sin(time.value*3)>-.3?'#a8f2ff':'#39c4e8';g.fillRect(lx-1,ly-2,3,5)}
 function drawLab(){cx.drawImage(sky,0,0);cx.drawImage(far,-120,0);cx.drawImage(mid,-330,30);labCam.position.set(0,0,0);sprites(lab,labCam);cx.drawImage(gl.domElement,0,0)}
 const SNOW=Array.from({length:60},()=>[rnd()*900,rnd()*300,rnd()]);
 
@@ -140,11 +147,12 @@ function drawSchool(g){const s=school;if(!s)return;const X=s.x-(view.x*U-s.cam)*
 /* ---------- sound: tiny synth, no files ---------- */
 let AC,mute=false,theme=0;const tone=(f,d,type='sine',v=.15,to=f,w=0)=>{if(!AC||mute)return;const t=AC.currentTime+w,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)};
 const SFX={fall:()=>{tone(1500,.5,'sine',.07,180);tone(70,.5,'triangle',.22,34,.42)},chime:()=>[988,1480,2217].forEach((f,i)=>tone(f,.5,'sine',.09,f*1.005,i*.05)),watch:()=>{tone(138,2.4,'sine',.1,139);tone(207,2.4,'sine',.07,206,.3);tone(1660,.12,'square',.02,1660,2.7);tone(1660,.12,'square',.02,1660,3.1)},wind:()=>tone(85,.34,'triangle',.13,150),hm:()=>{tone(330,.14,'triangle',.14,300);tone(392,.26,'triangle',.16,620,.17)},graze:()=>{tone(520,.07,'triangle',.1,430);tone(390,.09,'triangle',.08,520,.06)},bite:()=>tone(320,.08,'square',.06,120),hit:()=>{tone(180,.12,'triangle',.25,70);tone(700,.04,'square',.05,300)},clank:()=>{tone(1300,.12,'triangle',.12,900);tone(1950,.08,'sine',.06,1500)},eat:()=>{tone(420,.09,'sine',.18,640);tone(640,.1,'sine',.14,900,.07)},hurt:()=>tone(240,.3,'sawtooth',.12,70),grow:()=>[330,415,494,659].forEach((f,i)=>tone(f,.3,'triangle',.15,f,i*.09)),marrow:()=>[659,880,1109].forEach((f,i)=>tone(f,.3,'sine',.15,f,i*.08)),crash:()=>{tone(90,.6,'sawtooth',.25,28);tone(60,.8,'square',.12,25)},roar:()=>{tone(75,1.1,'sawtooth',.2,40);tone(112,1,'sawtooth',.1,50)},no:()=>tone(160,.12,'square',.05,120)};
-const music=dt=>{theme-=dt;if(theme>0||!AC||mute)return;const fight=boss.on||mini.on;theme=fight?.42:3.2;music.i=(music.i||0)+1;if(fight)tone([98,98,117,87][music.i%4],.35,'triangle',.13);else{tone([196,220,165,147][music.i%4],3,'sine',.05);tone([294,330,247,220][(music.i+1)%4],2.6,'sine',.03,undefined,1.4)}};
+const music=dt=>{theme-=dt;if(theme>0||!AC||mute)return;const fight=boss.on||mini.on||deep.on&&deep.st!=='hush'&&deep.st!=='shade';theme=fight?.42:3.2;music.i=(music.i||0)+1;if(fight)tone([98,98,117,87][music.i%4],.35,'triangle',.13);else{tone([196,220,165,147][music.i%4],3,'sine',.05);tone([294,330,247,220][(music.i+1)%4],2.6,'sine',.03,undefined,1.4)}};
 
 /* ---------- state ---------- */
 const hero=grower(),model=grower();world.add(hero.root);lab.add(model.root);
 const G={mode:'title',meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:{},worn:{},got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{}};
+const gem={x:0,y:0,vy:0,show:false,free:false};
 const P={x:4,y:2.4,vx:0,vy:0,f:1,p:0,hp:26,cd:0,bite:9,hit:null,lunge:0,rest:0,inv:0,flash:0,latch:null,dead:0,yaw:0,sc:.36,shockT:0};
 const foes=[],items=[],cols=[];
 const boss={g:bare(FOES.boss()),on:false,hp:92,max:92,x:48,y:3,f:-1,st:'wait',t:0,n:0,yaw:PI,flash:0};boss.g.scale.setScalar(2);world.add(boss.g);boss.g.visible=false;
@@ -172,17 +180,18 @@ const view={x:6,y:3.4,h:6.9,shake:0};let freeze=0;
 
 /* ---------- combat ---------- */
 function hurt(n,fx,fy){if(P.inv>0||P.dead||G.mode!=='play')return;P.hp-=n*(P.latch?1.5:1)*stat('taken');P.idle=0;P.latch=null;P.inv=1;P.flash=1;const l=hyp(fx,fy)||1;P.vx+=fx/l*7;P.vy+=fy/l*5;view.shake=.35;SFX.hurt();puff(P.x,P.y,8,1,'#b8433f',.06);if(P.hp<=0)die()}
-function die(){P.dead=.01;const lost=Math.floor(G.meat*.25);clearItems(i=>i.mine);G.meat-=lost;if(lost){const far=(A.boss||mini.on)&&P.x>ARENA[0]-2;drop('meat',far?ARENA[0]-6:P.x,far?2:Math.max(P.y,floor(P.x)+.6),lost,{keep:1,mine:1})}puff(P.x,P.y,22,1.3,'#e07a34',.08);say(lost?`You left ${lost} meat where you fell`:'Back to the nest',3)}
+function die(){P.dead=.01;const lost=Math.floor(G.meat*.25);clearItems(i=>i.mine);G.meat-=lost;if(lost){const far=(A.boss||mini.on||deep.on)&&P.x>ARENA[0]-2;drop('meat',far?ARENA[0]-6:P.x,far?2:Math.max(P.y,floor(P.x)+.6),lost,{keep:1,mine:1})}puff(P.x,P.y,22,1.3,'#e07a34',.08);say(lost?`You left ${lost} meat where you fell`:'Back to the nest',3)}
 function strike(e,n){const d=e.d,t=part('teeth');let k=d.shell?(t.shell??.4):1;if(d.shell&&k<1){SFX.clank();tip('shell','Shells blunt your bite. Armour jaws shear through them.')}else SFX.hit();e.hp-=n*k;e.flash=1;freeze=Math.max(freeze,.045);e.mad=1;const push=stat('push')*(e.k==='hunter'?1.2:4);e.vx+=P.f*push;if(e.st==='wind'&&!d.elite)e.st='roam',e.t=.6;puff(e.x,e.y+(d.shell?.3:0),6,.9,k<1?'#ffe9c9':'#b8433f',.055);if(e.hp<=0)kill(e)}
 function kill(e){if(e.dead)return;e.dead=.01;G.kills++;if(P.latch===e)P.latch=null;const v=(e.d.loot+e.stole)*(e.again>=3?.5:1);drop('meat',e.x,e.y+.2,Math.ceil(v));if(e.d.elite||rnd()<.05)drop('marrow',e.x+.3,e.y+.5,1);puff(e.x,e.y,14,1.2,'#a3b8a0',.07);tip('meat','Eat the meat before it rots or a rival takes it')}
 const bossZones=()=>[['tail',boss.x-boss.f*2.5,boss.y,1.05],['mid',boss.x-boss.f*.5,boss.y,1.15],['head',boss.x+boss.f*1.75,boss.y-.1,1.2]];
 function strikeBoss(z,n){const t=part('teeth'),k=z==='tail'?1:z==='mid'?.35:t.crush?.4:0;if(!k){SFX.clank();puff(boss.x+boss.f*1.8,boss.y,5,1,'#ffe9c9',.06);tip('armour','His head is armour. Go for the soft tail.');return false}SFX.hit();boss.hp-=n*k;boss.flash=1;freeze=Math.max(freeze,.05);puff(P.x+P.f*.6,P.y,8,1,'#b8433f',.07);if(boss.hp<=0)bossDead();return true}
 const mouth=()=>{const l=P.sc*(part('horn').sword?2.1:1.5);return[P.x+P.f*Math.cos(P.p)*l,P.y+Math.sin(P.p)*l]};
 // a crystal takes three bites. What is inside goes into the fish and wakes one branch of its body
-let siteHp=3;function bite(mx,my,seen){if(!A.slot||G.cry[A.slot]||seen.has(A)||hyp(mx-A.cry,my-floor(A.cry)-1.1)>1.5)return false;seen.add(A);siteHit=.25;SFX.chime();view.shake=.25;puff(mx,my,12,1.3,'#a8f2ff',.07);if(--siteHp<=0)claim();return true}
-function claim(){G.cry[A.slot]=1;P.hp=maxHp();P.grew=1;P.inv=2;freeze=.3;SFX.grow();view.shake=.8;puff(A.cry,floor(A.cry)+1.4,50,2.2,'#39c4e8',.1);puff(A.cry,floor(A.cry)+1.4,24,1.6,'#ffffff',.07);say(`The ${WORD[A.slot]} crystal is part of you now. Your ${PARTS[A.slot].name.toLowerCase()} can evolve.`,5.5);if(taken()===3||taken()===6)watcher={t:-2.2};save()}
+let siteHp=3;function bite(mx,my,seen){if(!A.slot||G.cry[A.slot]||!gem.free||gem.y>.1||seen.has(A)||hyp(mx-gem.x,my-floor(gem.x)-1.1)>1.5)return false;seen.add(A);siteHit=.25;SFX.chime();view.shake=.25;puff(mx,my,12,1.3,'#a8f2ff',.07);if(--siteHp<=0)claim();return true}
+function claim(){G.cry[A.slot]=1;P.hp=maxHp();P.grew=1;P.inv=2;freeze=.3;SFX.grow();view.shake=.8;puff(gem.x,floor(gem.x)+1.4,50,2.2,'#39c4e8',.1);puff(gem.x,floor(gem.x)+1.4,24,1.6,'#ffffff',.07);say(`The ${WORD[A.slot]} crystal is part of you now. Your ${PARTS[A.slot].name.toLowerCase()} can evolve.`,5.5);if(taken()===3||taken()===6)watcher={t:-2.2};save()}
 function snap(n,reach,seen){const[mx,my]=mouth();let any=bite(mx,my,seen);for(const e of foes){if(e.dead||seen.has(e)||Math.abs(e.x-P.x)>5)continue;const ey=e.y+(e.d.shell?.25:0);if(hyp(e.x-mx,ey-my)<e.d.r*(e.s/e.d.s)+reach){seen.add(e);any=true;if(part('teeth').latch&&!P.latch&&e.hp>3){P.latch=e;P.lt=2.2;P.lx=P.x-e.x;P.ly=P.y-e.y}strike(e,n)}}
  if(mini.on&&mini.hp>0&&!seen.has(mini)){const s=mini.d.s,near=[-1.1,-.3,.5,1.2].some(o=>hyp(mini.x+mini.f*o*s-mx,mini.y-my)<.5*s+reach);if(near){seen.add(mini);any=true;strikeMini(n)}}
+ if(deep.on&&deep.hp>0&&deep.st!=='hush'&&deep.st!=='shade'&&deep.st!=='dawn'&&!seen.has(deep)&&hyp(deep.lx-mx,deep.ly-my)<.95+reach){seen.add(deep);any=true;strikeDeep(n)}
  if(boss.on&&boss.hp>0&&!seen.has(boss)){let b=null,bd=9;for(const[z,x,y,r]of bossZones()){const d=hyp(x-mx,y-my)-r;if(d<reach&&d<bd){bd=d;b=z}}if(b){seen.add(boss);any=true;if(strikeBoss(b,n)&&part('teeth').latch&&b==='tail'&&!P.latch){P.latch=boss;P.lt=2.2;P.lx=P.x-boss.x;P.ly=P.y-boss.y}}}return any}
 function startBite(){if(P.cd>0||P.rest>0||P.dead||P.latch)return;const t=part('teeth');P.cd=t.cd;P.bite=0;P.hit=new Set();P.hit2=new Set();SFX.bite();let best=null,bd=2.2;for(const e of foes){if(e.dead)continue;const d=hyp(e.x-P.x,e.y-P.y);if(d<bd&&(e.x-P.x)*P.f>-.2){bd=d;best=e}}if(best){P.vx+=(best.x-P.x)/bd*2.2;P.vy+=(best.y-P.y)/bd*2.6}}
 function eat(it){SFX[it.k==='meat'?'eat':'marrow']();puff(it.x,it.y,7,.7,it.k==='meat'?'#b8433f':'#ffd34d',.05);if(it.id)G.got[it.id]=1;if(it.k==='marrow'){G.marrow++;tip('marrow','Marrow buys the strongest parts');return}
@@ -241,10 +250,15 @@ function bossDead(){boss.hp=0;boss.st='dying';boss.t=3;P.latch=null;SFX.crash();
 /* ---------- the six rivals: one at the end of every outer area ---------- */
 const mini={on:false,d:null,hp:0,max:1,x:0,y:0,vx:0,vy:0,f:-1,yaw:PI,p:0,st:'none',t:0,n:0,flash:0,slap:0,ang:0,open:0,bt:0};
 // puts this area's rival in its lair, unless it has already been beaten
-function placeMini(){if(mini.body)world.remove(mini.body.root);mini.d=A.lair&&!G.best[A.id]?RIVALS[A.id]:null;mini.body=mini.d&&rival(A.id);if(mini.body)world.add(mini.body.root);walls[1].k=mini.d||A.boss?1:0;resetMini()}
-function resetMini(){mini.on=false;walls[0].k=0;if(!mini.d){mini.st='none';return}mini.max=mini.d.hp+taken()*5;Object.assign(mini,{hp:mini.max,x:ARENA[1]-6,y:3,vx:0,vy:0,f:-1,yaw:PI,p:0,st:'wait',t:0,n:0,flash:0,slap:0});mini.body.root.visible=true}
+// where this area's crystal is right now: behind the wall, in a rival's flesh, on a lure, or out in the open
+function placeGem(){const held=A.hide==='body'&&!G.best[A.id]||A.hide==='lure'&&!G.best.deep,mine=A.slot&&G.cry[A.slot];Object.assign(gem,{x:A.cry??0,y:0,vy:0,free:!held&&(A.hide!=='wall'||!!G.best[A.id]),show:!!mine||!held})}
+const dropGem=(x,y)=>{if(G.cry[A.slot])return;Object.assign(gem,{x:clamp(x,ARENA[0]+3,ARENA[1]-3),show:true,free:true,vy:0});gem.y=Math.max(.2,y-floor(gem.x)-1);SFX.chime()};
+const gemStep=dt=>{if(gem.y>0){gem.vy-=5*dt;gem.y+=gem.vy*dt;if(rnd()<dt*30)puff(gem.x+(rnd()-.5),floor(gem.x)+gem.y+1,1,.6,'#a8f2ff',.06);if(gem.y<=0){gem.y=0;view.shake=.6;SFX.crash();puff(gem.x,floor(gem.x)+.3,22,1.6,'#39c4e8',.08)}}};
+const setArena=a=>{refill(ARENA,a);walls[0].x=a[0]-1.3;walls[1].x=a[1]+1.3;walls[0].k=0};
+function placeMini(){if(mini.body)world.remove(mini.body.root);mini.d=A.lair&&!G.best[A.id]?RIVALS[A.id]:null;mini.body=mini.d&&rival(A.id);if(mini.body){world.add(mini.body.root);if(mini.body.gem)mini.body.gem.visible=!G.cry[A.slot]}walls[1].k=mini.d||A.boss?1:0;placeDeep();placeGem();resetMini()}
+function resetMini(){mini.on=false;walls[0].k=0;resetDeep();if(!mini.d){mini.st='none';return}mini.max=mini.d.hp+taken()*5;Object.assign(mini,{hp:mini.max,x:ARENA[1]-6,y:3,vx:0,vy:0,f:-1,yaw:PI,p:0,st:'wait',t:0,n:0,flash:0,slap:0});mini.body.root.visible=true}
 function strikeMini(n){const m=mini,t=part('teeth'),hard=m.d.armour&&m.st!=='rest'&&P.y>m.y-.35;let k=hard?(t.crush?.6:.2):1;if(k<1){SFX.clank();tip('bone','His back is solid bone. Bite from below, or wait until he tires.',4)}else SFX.hit();m.hp-=n*k;m.flash=1;freeze=Math.max(freeze,.05);m.vx+=P.f*1.6;puff(P.x+P.f*.7,P.y,8,1,k<1?'#ffe9c9':'#b8433f',.065);if(m.hp<=0){m.hp=0;m.st='dying';m.t=2;m.vx=m.vy=0;SFX.crash();SFX.roar();view.shake=.9}}
-function miniStep(dt){const m=mini,d=m.d;if(!A.boss)walls.forEach((w,i)=>w.k=lerp(w.k,m.st!=='none'&&(i||m.on)?1:0,dt*4));if(!d||m.st==='none')return;
+function miniStep(dt){const m=mini,d=m.d;if(!A.boss)walls.forEach((w,i)=>w.k=lerp(w.k,m.st!=='none'&&(i||m.on)||!i&&deep.on?1:0,dt*4));if(!d||m.st==='none')return;
  const lo=ARENA[0]+1.5,hi=ARENA[1]-1.5,dx=P.x-m.x,dy=P.y-m.y,l=hyp(dx,dy)||1;m.t-=dt;m.slap-=dt;m.flash=Math.max(0,m.flash-dt*5);let open=.05,wind=0,dash=0,speed=4,shake=0;const go=(x,y,v,k=3)=>{const a=x-m.x,b=y-m.y,q=hyp(a,b)||1,s=Math.min(v,q*2.2);m.vx=lerp(m.vx,a/q*s,1-Math.exp(-dt*k));m.vy=lerp(m.vy,b/q*s,1-Math.exp(-dt*k))},face=()=>{if(Math.abs(dx)>.3)m.f=dx>0?1:-1};
  if(m.st==='wait'){go(ARENA[1]-6,3+Math.sin(time.value*.9)*.4,1.5);if(P.x>ARENA[0]+3&&!P.dead){m.on=true;m.st='roar';m.t=1.5;SFX.roar();view.shake=.5;say(`${d.name}. ${d.line}`,4.5)}}
  else if(m.st==='roar'){face();open=1;shake=.04;go(m.x,m.y,0);if(m.t<=0){m.st='stalk';m.t=1}}
@@ -257,17 +271,45 @@ function miniStep(dt){const m=mini,d=m.d;if(!A.boss)walls.forEach((w,i)=>w.k=ler
   const wall=(m.x<=lo+.05&&m.vx<0)||(m.x>=hi-.05&&m.vx>0);if(wall&&d.lance){m.st='rest';m.t=3;m.stuck=1;view.shake=.7;SFX.crash();puff(m.x+m.f*2,m.y+.3,16,1.6,'#a95e4e',.1);tip('lance','His horn is stuck. Bite now.',3)}else if(wall||m.t<=0){if(--m.n>0){m.st='wind';m.t=d.again;SFX.wind()}else{m.st='rest';m.t=d.rest;m.stuck=0}}}
  else if(m.st==='rest'){open=.3+.3*Math.sin(time.value*8);speed=2;if(m.stuck){m.vx=m.vy=0;shake=.04}else go(m.x,Math.max(floor(m.x)+1.5,m.y-.6),1,2.5);if(m.t<=0){m.st='stalk';m.t=1.1+rnd()*.5}}
  else if(m.st==='dying'){open=.4;m.vy=-.5;m.p=lerp(m.p,-.6,dt*2);if(rnd()<dt*16)puff(m.x+(rnd()-.5)*3,m.y+(rnd()-.5)*1.2,4,1.1,'#ffb36b',.08);
-  if(m.t<=0){puff(m.x,m.y,34,1.8,'#fff8dc',.1);for(let i=0;i<2;i++)drop('meat',m.x+(i-.5)*1.2,m.y+.6,12,{keep:1});drop('marrow',m.x,m.y+1.2,1,{keep:1});m.body.root.visible=false;m.on=false;m.st='none';G.best[A.id]=1;save();say(`${d.name} is beaten. The way out is open.`,4);return}}
+  if(m.t<=0){puff(m.x,m.y,34,1.8,'#fff8dc',.1);for(let i=0;i<2;i++)drop('meat',m.x+(i-.5)*1.2,m.y+.6,12,{keep:1});drop('marrow',m.x,m.y+1.2,1,{keep:1});m.body.root.visible=false;m.on=false;m.st='none';G.best[A.id]=1;if(A.hide==='body')dropGem(m.x,m.y);else if(A.hide==='wall'){gem.free=true;view.shake=.8;SFX.crash();puff(walls[1].x,floor(walls[1].x)+2,40,2,'#a95e4e',.12)}save();say(A.hide==='lure'?`${d.name} is beaten. A light moves, further down.`:G.cry[A.slot]?`${d.name} is beaten. The way out is open.`:A.hide==='body'?'The crystal falls out of him. Bite it.':'The wall is down. There is a light behind it.',4.5);if(A.deep)setArena(A.deep);return}}
  if(m.st!=='dying'){m.p=lerp(m.p,m.st==='rest'?.12*Math.sin(time.value*3):clamp(Math.atan2(m.vy,Math.abs(m.vx)+2.5),-.6,.6),1-Math.exp(-dt*8));
   if(m.on&&!P.dead){const body=Math.min(...[-1,0,1.1].map(o=>hyp(P.x-m.x-m.f*o*d.s,P.y-m.y)));if(m.st==='rush'&&body<.55*d.s+P.sc*.45){if(part('tail').shock&&m.slap<=0){m.slap=4;m.st='rest';m.t=1.4;m.stuck=0;SFX.clank();puff(m.x,m.y,14,1.3,'#86d8d0',.06);strikeMini(2)}else hurt(d.hit,dx||1,dy+.3)}else if(m.st!=='rest'&&body<.5*d.s){P.vx+=dx/l*22*dt;P.vy+=dy/l*22*dt}}}
  m.x=clamp(m.x+m.vx*dt,lo,hi);m.y=clamp(m.y+m.vy*dt,floor(m.x)+.95*d.s,TOP-.9*d.s);m.yaw=lerp(m.yaw,m.f>0?-.3:PI+.3,1-Math.exp(-dt*9));
  const g=m.body.root;g.position.set(m.x+(rnd()-.5)*shake,m.y+(rnd()-.5)*shake,-.4);g.rotation.set(0,steps(m.yaw,14),0);g.rotateZ(steps(m.p,20));g.scale.setScalar(d.s*(m.st==='dying'?clamp(m.t*2.5+.1):1));
  m.bt+=dt;if(m.bt>(wind||dash?1/30:1/15)){m.body.update(m.bt,{open,speed,dash,wind,hurt:m.flash*.7,flash:wind||m.st==='gust'?.5+.5*Math.sin(time.value*28):0});m.bt=0}}
 
+/* ---------- Gloam: the light at the bottom of the trench is his ---------- */
+const deep={on:false,st:'none',t:0,hp:0,max:1,x:0,y:0,open:0,r:0,halo:0,lx:0,ly:0,flash:0,turn:0,hang:[2.05,.2],body:null,root:new T.Group()};
+const PLAN=['inhale','surge','inhale','dark'];
+function placeDeep(){pass=null;if(deep.body)world.remove(deep.body.root);deep.live=!!A.deep&&!G.best.deep;if(deep.live){deep.body??=angler();deep.root=deep.body.root;world.add(deep.root);deep.root.visible=true}if(A.deep&&G.best[A.id])setArena(A.deep);resetDeep()}
+function resetDeep(){Object.assign(deep,{on:false,st:deep.live?'lure':'none',t:0,max:GLOAM.hp+taken()*5,open:.1,r:0,halo:0,flash:0,turn:0,hang:[2.05,.2]});deep.hp=deep.max;if(!deep.live)return;deep.hx=A.deep[0]+17;deep.x=deep.hx+.6;deep.y=floor(deep.hx-6)+3.5;deep.body.show(false);deep.body.eyeM.emissiveIntensity=0;const q=(A.cry-deep.x)/-GLOAM.s;deep.hang=[q,(floor(A.cry)+1.6-deep.y)/GLOAM.s];deepDraw(0)}
+function deepDraw(dt){const d=deep,f=d.body,k=1-Math.exp(-dt*5);f.at.x=dt?lerp(f.at.x,d.hang[0],k):d.hang[0];f.at.y=dt?lerp(f.at.y,d.hang[1],k):d.hang[1];const sh=d.shake||0;d.root.scale.setScalar(GLOAM.s);d.root.position.set(d.x+(rnd()-.5)*sh,d.y+(rnd()-.5)*sh+Math.sin(time.value*.9)*.12,-3);d.root.rotation.set(0,PI+(d.st==='lure'||d.st==='hush'?0:.3),d.tilt||0);f.lit.uR.value=d.r;d.bt=(d.bt||0)+dt;if(!dt||d.bt>1/20){f.update(time.value,{open:d.open,swim:d.st==='surge'?4:1});d.bt=0}d.lx=f.lit.uO.value.x;d.ly=f.lit.uO.value.y-.7}
+function strikeDeep(n){const d=deep,k=d.st==='tired'?1:.35;SFX.chime();SFX.hit();d.hp-=n*k;d.flash=1;freeze=Math.max(freeze,.05);view.shake=.25;puff(d.lx,d.ly,10,1.3,'#a8f2ff',.07);if(k<1)tip('lure','You hit the light, but he barely noticed. Wait until he tires.',3.5);if(d.hp<=0){d.hp=0;d.st='dying';d.t=4.4;SFX.crash();SFX.roar();view.shake=1.3;dropGem(d.lx,d.ly);d.body.lure.visible=false}}
+function deepStep(dt){const d=deep;gemStep(dt);
+ if(pass){pass.t+=dt;if(pass.t>9.5)pass=null}else if(A.deep&&!G.best.deep&&!G.tips.shade&&P.x>50&&P.x<90){G.tips.shade=1;pass={t:0};tone(52,4,'sine',.16,41)}
+ if(!d.live||d.st==='none')return;const f=d.body,L=()=>d.x-6.05,go=(x,v)=>d.x+=clamp(x-d.x,-v*dt,v*dt);d.t-=dt;d.flash=Math.max(0,d.flash-dt*4);d.shake=0;let open=.1,glow=0;const calmHang=[2.05,.2];
+ if(d.st==='lure'){f.lure.visible=!G.cry[A.slot]||true;if(P.x>d.lx-3.4&&!P.dead){d.on=true;d.st='hush';d.t=1.3;SFX.watch();P.latch=null}}
+ else if(d.st==='hush'){d.hang=[lerp(d.hang[0],2.05,dt*2),lerp(d.hang[1],.35,dt*2)];if(d.t<=0){d.st='shade';d.t=3.4;f.show(true);tone(44,3,'sine',.2,38);tone(61,3.2,'triangle',.1,52,.3)}}
+ else if(d.st==='shade'){go(d.hx,1);d.halo=Math.min(1,d.halo+dt*.8);d.hang=calmHang;glow=clamp((1.3-d.t)*1.5);P.inv=Math.max(P.inv,.2);if(P.x>L()-5)P.vx-=26*dt;if(d.t<=0){d.st='dawn';d.t=2.8;SFX.roar();SFX.roar();view.shake=1;say('Gloam. The light was never yours. When he tires, bite it.',5.5)}}
+ else if(d.st==='dawn'){d.r=Math.min(26,d.r+dt*8.5);open=d.t>.7?.95:.2;d.shake=.05;glow=1;P.inv=Math.max(P.inv,.2);if(P.x>L()-5)P.vx-=26*dt;if(d.t<=0){d.st='loom';d.t=.9}}
+ else if(d.st==='loom'){go(d.hx,4.5);d.r=Math.min(26,d.r+dt*14);d.hang=[2.05,.2+.05*Math.sin(time.value*2)];open=.18;if(d.t<=0&&Math.abs(d.x-d.hx)<.3&&!P.dead){d.st=PLAN[d.turn++%4];d.t={inhale:2.6,surge:1.25,dark:2.7}[d.st];if(d.st==='surge')d.st='coil';SFX.roar()}}
+ else if(d.st==='inhale'){open=1;d.hang=[1.9,.62];const mx=L()+1.4,my=d.y-.3,a=mx-P.x,b=my-P.y,q=hyp(a,b)||1,held=part('fins').grip&&P.y<floor(P.x)+1.6;if(held)tip('gust','Your fins hold the rock. Nothing can drag you.',3);if(!held&&!P.dead){P.vx+=a/q*17*dt;P.vy+=b/q*9*dt}for(let i=0;i<2;i++)if(rnd()<dt*40){const u=3+rnd()*9,w=(rnd()-.5)*7,o=B[bi=(bi+1)%130];Object.assign(o,{l:.7,x:mx-u,y:my+w,vx:u*2,vy:-w*1.9,s:.06,g:0,c:rnd()<.3?'#a8f2ff':'#4f8580'})}
+  if(q<1.9||d.t<=0){if(P.x>L()-1.1&&!P.dead){hurt(GLOAM.hit+2,-3,.4);P.vx=-13}d.st='snap';d.t=.4;SFX.crash();view.shake=.7}}
+ else if(d.st==='snap'){open=0;if(d.t<=0){d.st='tired';d.t=3.4}}
+ else if(d.st==='coil'){go(d.hx+2,3);open=.55;d.hang=[1.75,.7];d.shake=.05;glow=.6+.4*Math.sin(time.value*26);if(d.t<=0){d.st='surge';d.t=.62;SFX.roar();SFX.crash()}}
+ else if(d.st==='surge'){d.x-=11.5*dt;open=.95;if(P.x>L()-.5&&!P.dead&&P.inv<=0){hurt(GLOAM.hit,-3,P.y>d.y?1:-.6);P.vx=-14}if(rnd()<dt*50)puff(L()+rnd()*3,floor(L())+rnd()*4,1,1,'#a3b8a0',.08);if(d.t<=0){d.st='tired';d.t=3.2;view.shake=.6;SFX.crash()}}
+ else if(d.st==='dark'){d.r=Math.max(0,d.r-dt*30);d.hang=[2.05+.25*Math.sin(time.value*2.3),.25+.3*Math.sin(time.value*3.1)];glow=d.t<1?.8:0;tip('dark','He put himself out. Watch the light, and get back.',3);if(d.t<=0){d.st='coil';d.t=.8}}
+ else if(d.st==='tired'){d.r=Math.min(26,d.r+dt*20);open=.3+.12*Math.sin(time.value*5);d.hang=[2.15,(floor(L()-2)+2.1-d.y)/GLOAM.s];d.y=lerp(d.y,floor(d.hx-6)+3.1,dt*2);if(d.t<=0){d.st='loom';d.t=.8}}
+ else if(d.st==='dying'){open=.6+.3*Math.sin(d.t*9);d.shake=d.t>2.6?.12:0;d.x+=dt*(d.t<3?2.2:0);d.y-=dt*(d.t<3?.9:0);d.tilt=lerp(d.tilt||0,.16,dt);d.r=Math.max(0,d.r-dt*7);d.halo=clamp(d.t/3);glow=clamp((d.t-1.2)*.8);if(d.t<=0){f.show(false);d.root.visible=false;d.live=false;d.on=false;d.st='none';d.halo=0;d.tilt=0;f.lure.visible=true;world.remove(d.root);G.best.deep=1;for(let i=0;i<3;i++)drop('meat',gem.x-3+i*.9,3,14,{keep:1});for(let i=0;i<2;i++)drop('marrow',gem.x-2.4+i,3.6,1,{keep:1});save();say(G.cry[A.slot]?'Gloam is gone. The dark is only dark now.':'Gloam is gone. The light is yours after all. Bite it.',5);return}}
+ if(d.st!=='tired'&&d.st!=='dying')d.y=lerp(d.y,floor(d.hx-6)+3.5,dt*2);
+ // he is a wall of fish: nobody swims past him
+ if(d.on&&!P.dead&&d.st!=='hush'&&d.st!=='dying'){const w=L()+(d.st==='inhale'?1.6:.2);if(P.x>w){P.x=lerp(P.x,w,dt*10);P.vx=Math.min(P.vx,0)}}
+ d.open=lerp(d.open,open,1-Math.exp(-dt*(d.st==='snap'?30:7)));f.eyeM.emissiveIntensity=glow*.9+d.flash*.6;deepDraw(dt)}
+
 /* ---------- the player ---------- */
 // left alone for 25 seconds, the fish comes up to the glass for a look at whoever is out there
 const IDLE=25,LOOK=5.2;
-function peekStep(dt){const busy=hyp(input.x,input.y)>.05||input.down||P.latch||P.dead||boss.on||mini.on||P.lunge>0;
+function peekStep(dt){const busy=hyp(input.x,input.y)>.05||input.down||P.latch||P.dead||boss.on||mini.on||deep.on||P.lunge>0;
  if(busy){P.idle=0;if(P.peek>0&&P.peek<LOOK)P.peek=LOOK,P.shy=1}else P.idle=(P.idle||0)+dt;
  if(!(P.peek>0)){P.near=0;if(P.idle>IDLE){P.peek=.001;P.shy=0;P.asked=0}return}
  P.peek+=dt;const inn=P.peek<LOOK;P.near=clamp(P.near+(inn?dt/1.25:-dt/(P.shy?.28:1.15)));if(!P.shy)P.inv=Math.max(P.inv,1.05);
@@ -285,12 +327,12 @@ function heroStep(dt){peekStep(dt);if(P.dead){P.dead+=dt;hero.root.visible=P.dea
  // terrain: slide along the bed and roof; the surface is a hard lid, fish do not leave the water
  const r=P.sc*.62;for(const o of[-.45,0,.45]){const lo=floor(P.x+o)+r-Math.abs(o)*.3;if(P.y<lo){const over=lo-P.y,sl=(floor(P.x+.2)-floor(P.x-.2))/.4;if(Math.abs(sl)>1.2){P.x-=Math.sign(sl)*Math.min(over*.6,.2);P.y+=Math.min(over*.35,.12)}else P.y=lo;P.vy=Math.max(P.vy,0)}}
  const hi=Math.min(TOP-r*.7,roof(P.x)-r);if(P.y>hi){P.y=hi;P.vy=Math.min(P.vy,0)}P.y=Math.max(P.y,floor(P.x)+r*.5);
- const x0=boss.on||mini.on?ARENA[0]+.6:-2,x1=A.boss||mini.st!=='none'?ARENA[1]-.6:A.len+2;P.x=clamp(P.x,x0,x1);
+ const x0=boss.on||mini.on||deep.on?ARENA[0]+.6:-2,x1=A.boss||mini.st!=='none'?ARENA[1]-.6:A.len+2;P.x=clamp(P.x,x0,x1);
  if(P.bite>.05&&P.bite<.17&&P.lunge<=0&&P.hit&&!P.latch)snap(t.dmg,.46+P.sc*.35,P.hit);if(t.twice&&P.bite>.2&&P.bite<.32&&P.lunge<=0&&P.hit2)snap(t.dmg,.46+P.sc*.35,P.hit2);
  for(let i=items.length-1;i>=0;i--){const it=items[i],d=hyp(it.x-P.x,it.y-P.y);if(d<1.35&&it.t>.18){it.x=lerp(it.x,P.x+P.f*.4,dt*9);it.y=lerp(it.y,P.y,dt*9)}if(d<.78&&it.t>.18){world.remove(it.m);items.splice(i,1);eat(it)}}
  for(const w of weeds){if(w.gone>0){w.gone-=dt;continue}if(P.hp<maxHp()&&Math.abs(P.x-w.x)<.95&&P.y<floor(w.x)+1.7){P.hp=Math.min(maxHp(),P.hp+w.n);w.gone=35;SFX.graze();pop(w.x,floor(w.x)+1.1,w.n);puff(w.x,floor(w.x)+.6,6,.6,'#a9d04a',.05)}else if(Math.abs(P.x-w.x)<4&&P.hp<maxHp()-3)tip('weed','Graze the seaweed to heal a little')}
- if(A.slot&&!G.cry[A.slot]&&Math.abs(P.x-A.cry)<6)tip('crystal','That light is not from here. Bite it.',4);
- if(!boss.on&&!mini.on&&boss.st==='wait'&&(P.x<-1.2&&input.x<-.3||P.x>A.len+1.2&&input.x>.3)){leave();return}
+ if(A.slot&&!G.cry[A.slot]&&gem.free&&gem.y<=0&&Math.abs(P.x-gem.x)<6)tip('crystal','That light is not from here. Bite it.',4);
+ if(!boss.on&&!mini.on&&!deep.on&&boss.st==='wait'&&(P.x<-1.2&&input.x<-.3||P.x>A.len+1.2&&input.x>.3)){leave();return}
  NESTS.forEach((x,i)=>{const at=Math.abs(P.x-x)<1.7&&P.y<floor(x)+3;if(at&&(P.atNest!==i)){P.atNest=i;P.hp=maxHp();if(P.horn<3){P.horn=3;dress()}if(i>=G.nest&&i!==0||i!==G.nest){G.nest=i;SFX.marrow();puff(x,floor(x)+.8,14,1,'#ffc050',.06);say('Nest reached. You are healed and saved.',2.6)}save()}else if(!at&&P.atNest===i)P.atNest=null})}
 let beatT=0;const steps=(a,n)=>Math.round(a/PI*n)/n*PI;
 function heroDraw(dt){const v=hyp(P.vx,P.vy);P.sc=lerp(P.sc,SIZES[G.size].s,dt*3);P.p=lerp(P.p,clamp(Math.atan2(P.vy,Math.abs(P.vx)+1.2),-.8,.8),1-Math.exp(-dt*9));P.yaw=lerp(P.yaw,P.f>0?-.32:PI+.32,1-Math.exp(-dt*11));
@@ -304,7 +346,7 @@ function heroDraw(dt){const v=hyp(P.vx,P.vy);P.sc=lerp(P.sc,SIZES[G.size].s,dt*3
 
 /* ---------- one step of the world ---------- */
 function step(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList.remove('on');
- if(G.mode==='play'){G.secs+=dt;if(freeze>0){freeze-=dt;dt*=.08}heroStep(dt);foes.forEach(e=>foeStep(e,dt));bossStep(dt);miniStep(dt);music(dt);
+ if(G.mode==='play'){G.secs+=dt;if(freeze>0){freeze-=dt;dt*=.08}heroStep(dt);foes.forEach(e=>foeStep(e,dt));bossStep(dt);miniStep(dt);deepStep(dt);music(dt);
   for(let i=items.length-1;i>=0;i--){const it=items[i];it.t+=dt;if(!it.still){it.vx*=1-1.5*dt;it.vy=Math.max(it.vy-2.2*dt,-1);it.x+=it.vx*dt;it.y=Math.max(it.y+it.vy*dt,floor(it.x)+.45);it.y=Math.min(it.y,TOP-.4)}if(!it.keep&&it.t>(it.k==='meat'?8:20)){world.remove(it.m);items.splice(i,1);puff(it.x,it.y,5,.5,'#7a8a5a',.05);continue}it.m.position.set(it.x,it.y+Math.sin(it.t*3)*.05,.1);it.m.rotation.y=it.k==='meat'?.55+.3*Math.sin(it.t*2):it.t*1.6;if(it.k==='meat'&&!it.keep){it.m.material.color.setScalar(it.t>5?.55:1);it.m.visible=it.t<6||Math.sin(it.t*18)>-.3}}}
  heroDraw(dt);
  for(const b of B)if(b.l>0){b.l-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=1-2*dt;b.vy+=(b.g*1.3-b.vy*2)*dt}
@@ -314,8 +356,8 @@ function step(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList.re
  // vents: slow embers from the bed
  if(rnd()<dt*7){const x=view.x+(rnd()-.5)*16;puff(x,floor(x)+.1,1,.35,rnd()<.5?'#f0701c':'#b8330f',.05,1.1)}
  // camera: one pixel scale everywhere, so it scrolls instead of zooming
- const vh=H/U,half=W/U/2,k=1-Math.exp(-dt*3.2),big=mini.on?mini:boss,fight=mini.on||boss.on||boss.st==='gone';let tx=P.x+P.f*1.5+P.vx*.12,ty=clamp(P.y+.1,Math.min(floor(P.x-1.5),floor(P.x),floor(P.x+1.5))+vh/2-1.3,Math.max(TOP-vh/2+.55,floor(P.x)+vh/2-1.3));if(G.mode==='title'){tx=P.x-half*.42;ty=vh/2-1.3}
- if(fight){tx=!mini.on&&boss.st==='gone'?P.x:clamp((P.x+big.x)/2,P.x-half+3.6,P.x+half-4.8);const lo=ARENA[0]-1.6+half,hi=ARENA[1]+1.6-half;tx=lo<hi?clamp(tx,lo,hi):(lo+hi)/2}view.x=lerp(view.x,tx,k);view.y=lerp(view.y,ty,k);view.shake=Math.max(0,view.shake-dt*1.6)}
+ const vh=H/U,half=W/U/2,k=1-Math.exp(-dt*3.2),giant=deep.on&&deep.st!=='dying',big=giant?{x:Math.max(deep.x-8,deep.hx-9.5)}:mini.on?mini:boss,fight=giant||mini.on||boss.on||boss.st==='gone';let tx=P.x+P.f*1.5+P.vx*.12,ty=clamp(P.y+.1,Math.min(floor(P.x-1.5),floor(P.x),floor(P.x+1.5))+vh/2-1.3,Math.max(TOP-vh/2+.55,floor(P.x)+vh/2-1.3));if(G.mode==='title'){tx=P.x-half*.42;ty=vh/2-1.3}
+ if(fight){tx=!giant&&!mini.on&&boss.st==='gone'?P.x:clamp((P.x+big.x)/2,P.x-half+3.6,P.x+half-4.8);const lo=ARENA[0]-1.6+half,hi=ARENA[1]+1.6-half;tx=lo<hi?clamp(tx,lo,hi):(lo+hi)/2}if(deep.on&&deep.st!=='hush'){const show=deep.st==='shade'||deep.st==='dawn'||deep.st==='dying'&&deep.t>1.4;tx=show?deep.x-2.6:ARENA[0]-2+half;ty=deep.y-.35}view.x=lerp(view.x,tx,k);view.y=lerp(view.y,ty,k);view.shake=Math.max(0,view.shake-dt*1.6)}
 let labT=0;function labStep(dt){labT+=dt;time.value+=dt;beatT+=dt;if(beatT>1/15){beat.value=time.value;model.update(beatT,{speed:4.5,open:sel.slot==='teeth'?Math.max(0,Math.sin(labT*2.6)):.05});beatT=0}{const q=$('#mini'),k=W/LW/U;model.root.scale.setScalar(q.offsetWidth*k/5.6);model.root.position.set((q.offsetLeft+q.offsetWidth*.52)*k,-(q.offsetTop+q.offsetHeight*.55)*k,0)};model.root.rotation.set(.06,steps(Math.sin(labT*.55)*.4+(sel.slot==='tail'?.15:-.25),16),0)}
 
 /* ---------- screen, input ---------- */
@@ -373,7 +415,7 @@ const hold=()=>{if(!awake()&&!P.dead)return;from=G.mode;G.mode='pause';release()
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hold()});
 const startAudio=()=>{try{AC??=new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch{}};
 const play=d=>{startAudio();begin(d);$('#title').hidden=$('#win').hidden=true;$('#hud').hidden=false};
-function win(){G.mode='win';G.beat=1;save();home();$('#hud').hidden=true;$('#win').hidden=false;const m=Math.floor(G.secs/60),s=Math.floor(G.secs%60);$('#tally').textContent=`${m} min ${s} s, ${G.kills} kills, ${G.eaten} meat eaten, ${taken()} of 6 crystals, ${Object.keys(G.best).length} of 6 rivals`;$('#next').hidden=true;
+function win(){G.mode='win';G.beat=1;save();home();$('#hud').hidden=true;$('#win').hidden=false;const m=Math.floor(G.secs/60),s=Math.floor(G.secs%60);$('#tally').textContent=`${m} min ${s} s, ${G.kills} kills, ${G.eaten} meat eaten, ${taken()} of 6 crystals, ${Object.keys(G.best).length} of 7 rivals`;$('#next').hidden=true;
  const list=Object.keys(PARTS).flatMap(k=>G.own[k].map((o,i)=>o&&i?[k,i]:0).filter(Boolean));$('#legs').innerHTML=list.length?list.map(([k,i])=>`<button id="leg-${k}-${i}">${PARTS[k].list[i].name}</button>`).join(''):'<span>You won with no upgrades. That is its own mark.</span>';if(!list.length)$('#next').hidden=false;
  list.forEach(([k,i])=>$(`#leg-${k}-${i}`).onclick=e=>{document.querySelectorAll('#legs button').forEach(b=>b.setAttribute('aria-pressed',b===e.target));$('#next').hidden=false;SFX.marrow();try{localStorage.setItem('marrow-legacy-1',k+':'+i)}catch{}})}
 $('#again').onclick=()=>{$('#win').hidden=true;$('#hud').hidden=false;clearItems(()=>1);toMap()};$('#start').onclick=()=>play(load());$('#fresh').onclick=()=>play();
@@ -382,7 +424,7 @@ $('#again').onclick=()=>{$('#win').hidden=true;$('#hud').hidden=false;clearItems
 const M={x:0,y:0,f:1,yaw:0,p:0,cx:0,cy:0,intro:0,near:null,hit:-1};let chart=null;
 const taken=()=>AREAS.filter(a=>a.slot&&G.cry[a.slot]).length,open=a=>a.boss?taken()>=NEED:a===AREAS[0]||!!G.cry[AREAS[0].slot];
 const suit=()=>{model.age(G.size);for(const s in PARTS)model.wear(s,look(s,G.worn[s]),true)};
-function toMap(intro){chart??=seaMap({Layer,noise,hash,bay,boulder,C:Object.fromEntries(Object.entries(RAMP).map(([k,v])=>[k,v.map(hex)])),hex});release();home();const a=AREAS[G.at]||AREAS[0];Object.assign(M,{x:a.mx+(intro?-46:0),y:a.my+(intro?34:24),f:1,p:0,near:null,intro:intro?.001:0,hit:-1});M.cx=intro?MAP.x:M.x;M.cy=intro?MAP.y:M.y;P.atNest=0;P.dead=0;P.latch=null;boss.on=mini.on=false;$('#veil').style.opacity=0;G.mode='map';stage.classList.add('map');stage.classList.toggle('intro',!!intro);suit();save();if(!intro)mapTalk()}
+function toMap(intro){chart??=seaMap({Layer,noise,hash,bay,boulder,C:Object.fromEntries(Object.entries(RAMP).map(([k,v])=>[k,v.map(hex)])),hex});release();home();const a=AREAS[G.at]||AREAS[0];Object.assign(M,{x:a.mx+(intro?-46:0),y:a.my+(intro?34:24),f:1,p:0,near:null,intro:intro?.001:0,hit:-1});M.cx=intro?MAP.x:M.x;M.cy=intro?MAP.y:M.y;P.atNest=0;P.dead=0;P.latch=null;boss.on=mini.on=deep.on=false;pass=null;$('#veil').style.opacity=0;G.mode='map';stage.classList.add('map');stage.classList.toggle('intro',!!intro);suit();save();if(!intro)mapTalk()}
 function mapTalk(){const n=taken();if(G.beat)tip('m9','The reef is yours. The lights were never an accident.',5);else if(n===1)tip('m1','The other lights are still out there. Swim to one and dive.',5);else if(n===3)tip('m3','The lights are evenly spaced. Rocks do not fall like that.',5.5);else if(n===4)tip('m4','The centre is stirring. The crater is open.',5);else if(n===6)tip('m6','A perfect ring, with something waiting in the middle.',5)}
 function leave(){G.at=AREAS.indexOf(A);G.nest=0;P.hp=maxHp();clearItems(()=>1);sayT=0;$('#say').classList.remove('on');toMap()}
 // the diving card covers the time it takes to paint the new area
@@ -400,7 +442,7 @@ function mapStep(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList
  M.near=M.intro>0?null:AREAS.find(a=>hyp(a.mx-M.x,a.my-M.y)<(a.boss?44:38))||null;
  const k=1-Math.exp(-dt*4),fx=M.intro>0?MAP.x:M.x,fy=M.intro>0?MAP.y:M.y;M.cx=lerp(M.cx,MAP.w<W?MAP.w/2:clamp(fx,vw,MAP.w-vw),k);M.cy=lerp(M.cy,MAP.h<H?MAP.h/2:clamp(fy,vh,MAP.h-vh),k);
  M.yaw=lerp(M.yaw,M.f>0?-.32:PI+.32,1-Math.exp(-dt*10));beatT+=dt;if(beatT>1/15){beat.value=time.value;model.update(beatT,{speed:3+hyp(input.x,input.y)*8});beatT=0}
- const a=M.near,c=$('#place');c.classList.toggle('on',!!a);if(a){txt('#place b',a.name);txt('#place small',!open(a)?a.boss?`Sealed. ${taken()} of ${NEED} crystals`:'Out of reach for now':a.boss?G.beat?'Beaten':a.line:G.cry[a.slot]?G.best[a.id]?`${WORD[a.slot]} crystal taken. ${RIVALS[a.id].name} beaten`:`${WORD[a.slot]} crystal taken. ${RIVALS[a.id].name} still rules here`:a.line)}txt('#bite',a?'Dive':'Swim');$('#bite').classList.toggle('idle',!a||!open(a))}
+ const a=M.near,c=$('#place');c.classList.toggle('on',!!a);if(a){txt('#place b',a.name);txt('#place small',!open(a)?a.boss?`Sealed. ${taken()} of ${NEED} crystals`:'Out of reach for now':a.boss?G.beat?'Beaten':a.line:G.cry[a.slot]?G.best[a.id]&&(!a.deep||G.best.deep)?`${WORD[a.slot]} crystal taken`:a.deep&&G.best[a.id]?`${WORD[a.slot]} crystal taken. Something is still down there`:`${WORD[a.slot]} crystal taken. ${RIVALS[a.id].name} still rules here`:a.line)}txt('#bite',a?'Dive':'Swim');$('#bite').classList.toggle('idle',!a||!open(a))}
 function drawMap(){const g=cx,t=time.value,ox=Math.round(M.cx-W/2),oy=Math.round(M.cy-H/2);g.fillStyle='#050a10';g.fillRect(0,0,W,H);g.drawImage(chart,-ox,-oy);
  // light moving over the water
  for(let i=0;i<46;i++){const x=(hash(i,3)*MAP.w+t*(4+hash(i,5)*5))%MAP.w-ox,y=hash(i,4)*MAP.h-oy,w=4+hash(i,6)*12*(.5+.5*Math.sin(t+i));if(x>-20&&x<W&&y>0&&y<H){g.fillStyle=i%3?'#1b3a38':'#2c5048';g.fillRect(x|0,y|0,w|0,1)}}
@@ -418,7 +460,7 @@ function drawMap(){const g=cx,t=time.value,ox=Math.round(M.cx-W/2),oy=Math.round
 
 /* ---------- heads-up display ---------- */
 const bar=(s,v)=>{const q='scaleX('+clamp(v).toFixed(3)+')',el=$(s);if(el.style.transform!==q)el.style.transform=q},txt=(s,v)=>{const el=$(s);if(el.textContent!==String(v))el.textContent=v};
-function hud(){txt('#hp',`HP: ${Math.max(0,Math.ceil(P.hp))}/${maxHp()}`);$('#hp').classList.toggle('low',P.hp<maxHp()*.3);txt('#nm',G.meat);txt('#nw',G.marrow);if(G.mode==='play')txt('#bite','Bite');{const b=mini.on?mini:boss.on?boss:null;$('#boss').hidden=!b||G.mode==='map';if(b){txt('#boss .big',mini.on?mini.d.name:'Old Ironjaw');bar('#boss i',b.hp/b.max)}}const can=nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));$('#me').classList.toggle('go',can)}
+function hud(){txt('#hp',`HP: ${Math.max(0,Math.ceil(P.hp))}/${maxHp()}`);$('#hp').classList.toggle('low',P.hp<maxHp()*.3);txt('#nm',G.meat);txt('#nw',G.marrow);if(G.mode==='play')txt('#bite','Bite');{const b=mini.on?mini:deep.on&&!['hush','shade'].includes(deep.st)?deep:boss.on?boss:null;$('#boss').hidden=!b||G.mode==='map';if(b){txt('#boss .big',b===mini?mini.d.name:b===deep?GLOAM.name:'Old Ironjaw');bar('#boss i',b.hp/b.max)}}const can=nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));$('#me').classList.toggle('go',can)}
 
 /* ---------- run ---------- */
 const draw=()=>G.mode==='menu'?drawLab():G.mode==='map'||G.mode==='load'?drawMap():drawWorld();
@@ -427,5 +469,5 @@ for(let i=0;i<6;i++)step(.03);
 $('#start').hidden=$('#fresh').hidden=true;const blurb=$('#load').textContent;$('#load').textContent='Loading the reef: 0%';
 let last=0;const frame=n=>{const dt=Math.min(.04,(n-last)/1000);last=n;if(G.mode==='pause'||G.mode==='win'||G.mode==='load')return;G.mode==='menu'?labStep(dt):G.mode==='map'?mapStep(dt):step(dt);if(G.mode==='play'||G.mode==='map')hud();draw()};
 const build=i=>{if(i<NCH){paintChunk(i);$('#load').textContent=`Loading the reef: ${Math.round((i+1)/NCH*100)}%`;draw();setTimeout(build,0,i+1);return}$('#load').textContent=blurb;$('#start').hidden=false;$('#fresh').hidden=!had;window.marrow.ready=true;if(!window.marrow.held)gl.setAnimationLoop(frame)};
-window.marrow={school:()=>school,kill,weeds,newSchool,G,P,boss,mini,foes,items,cols,input,view,step,hud,draw,labStep,AREAS,M,mapStep,enter:id=>enter(AREAS.find(a=>a.id===id),true),area:()=>A,leave,dive,toMap,open,win,openMenu,shut,buy,pick,press,release,play,dims:()=>[W,H,S],held:false,stop:()=>{window.marrow.held=true;gl.setAnimationLoop(null)},floor,roof,strikeBoss,ARENA};
+window.marrow={world,school:()=>school,kill,weeds,newSchool,G,P,boss,mini,deep,gem,foes,items,cols,input,view,step,hud,draw,labStep,AREAS,M,mapStep,enter:id=>enter(AREAS.find(a=>a.id===id),true),area:()=>A,leave,dive,toMap,open,win,openMenu,shut,buy,pick,press,release,play,dims:()=>[W,H,S],held:false,stop:()=>{window.marrow.held=true;gl.setAnimationLoop(null)},floor,roof,strikeBoss,ARENA};
 build(0);
