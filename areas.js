@@ -30,10 +30,12 @@ export const AREAS=[
   floor:x=>swell(x)*(1-smooth(20,26,x)),currents:[],spawn:S({shrimp:[[10,2.6],[13,3.6],[21,2.6]]})}];
 // Every outer area ends in a lair: a nest, then flat ground held by a rival, with the crystal behind it or grown into it.
 // hide 'wall': the crystal stands behind the far wall, which falls with the rival. hide 'body': the rival carries it, and drops it.
-// hide 'lure': the trench goes on past its rival, to a light that turns out to belong to something else.
-const HIDE={reef:'wall',lily:'body',vents:'wall',caves:'body',drift:'wall',trench:'lure'};
-for(const a of AREAS)if(!a.boss){const f=a.floor,o=a.len,h=a.hide=HIDE[a.id];a.lair=[o+4,o+27];a.nests=[...a.nests,o-2];a.len=o+(h==='wall'?40:h==='body'?31:71);a.cry=h==='wall'?o+33:h==='body'?o+17:o+50;
- if(h==='lure'){a.deep=[o+41,o+67];a.nests.push(o+34)}a.floor=x=>f(x)*(1-smooth(o-3,o+3,x))-(h==='lure'?1.7*smooth(o+36,o+43,x):0)+.12*Math.sin(x*.9)*smooth(o,o+3,x)}
+// Three areas go on past their rival, to a giant: Gloam in the trench, Pall over the drift, Vault in the caverns. zone: the ground it holds.
+const HIDE={reef:'wall',lily:'body',vents:'wall',caves:'body',drift:'wall',trench:'lure'},GIANT={trench:'deep',drift:'sky',caves:'shell'};
+for(const a of AREAS)if(!a.boss){const f=a.floor,o=a.len,k=a.giant=GIANT[a.id],h=a.hide=k||HIDE[a.id];a.lair=[o+4,o+27];a.nests=[...a.nests,o-2];a.len=o+(k==='deep'?71:k==='sky'?74:k==='shell'?79:h==='wall'?40:31);a.cry=k==='deep'?o+50:k==='sky'?o+56:k==='shell'?o+63:h==='wall'?o+33:o+17;
+ if(k){a.zone=k==='deep'?[o+41,o+67]:k==='sky'?[o+42,o+70]:[o+42,o+67];a.nests.push(o+34)}a.vault=k==='shell';
+ const low=k==='deep'?1.7:k==='sky'?5:0,base=x=>f(x)*(1-smooth(o-3,o+3,x))-low*smooth(o+36,o+43,x)+(k==='shell'&&x>o+36?0:.12*Math.sin(x*.9)*smooth(o,o+3,x));
+ a.floor=k==='shell'?x=>{const u=(x-o-54.5)/12.4,b=base(x);return u*u<1?Math.min(b,2.1-4.7*Math.sqrt(1-u*u)):b}:base}
 // map places, in map pixels: the ring starts at the reef on the left and runs clockwise
 export const MAP={w:860,h:440,x:430,y:226,r:112};
 AREAS.forEach((a,i)=>{const t=Math.PI-i*Math.PI/3;a.mx=MAP.x+(a.boss?0:Math.cos(t)*MAP.r);a.my=MAP.y-(a.boss?0:Math.sin(t)*MAP.r)});
