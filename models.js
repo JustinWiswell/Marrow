@@ -44,7 +44,7 @@ const skin=(g,w,h,bump)=>{const d=y=>Math.abs(y/h-.5)*2;
  g.fillStyle='#5a1218';for(const v of[.25,.75])g.fillRect(.79*w-6,(v-.009)*h,w,.018*h);
  for(const s of[-1,1]){g.strokeStyle='#6d1a1c';g.lineWidth=9;g.lineCap='round';g.beginPath();for(let i=0;i<=20;i++){const k=i/20;g.lineTo((.685-.03*Math.sin(k*PI))*w,(.5+s*lerp(.12,.31,k))*h)}g.stroke()}};
 const S0=new Surf([[0,.12,.12,.05,.05],[.14,.17,.17,.09,.04],[.34,.4,.38,.24,0],[.54,.6,.55,.37,-.03],[.7,.62,.55,.42,-.06],[.84,.54,.42,.39,-.09],[1,.42,.3,.33,-.08]]);
-const amp=x=>.15*clamp((.28-x)/1.83)**1.6,wave=(x,t)=>amp(x)*Math.sin(x*2+t);
+const amp=x=>.15*clamp((.28-x)/1.83)**1.6,wave=(x,t)=>amp(x)*Math.sin(x*2.5+t);
 const ivory=new T.MeshPhysicalMaterial({color:'#fff8e2',roughness:.25,clearcoat:.8});
 const cone=(len,r,hook=.22)=>{const g=new T.ConeGeometry(r,len,9,6);g.translate(0,len/2,0);const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)/len;p.setX(i,p.getX(i)-y*y*len*hook)}g.computeVertexNormals();return g};
 const C2=x=>new T.Color(x);
@@ -206,15 +206,17 @@ export function buildPlayer(o={}){
   for(const g of riders){const d=g.userData;if(d.end){d.x=b.X(0)+.05;g.position.x=d.x;g.position.y=b.v(3,0)+.01}else if(d.y>.1){g.position.y=d.y+b.top(d.x)-base.top(d.x);g.rotation.z=Math.atan(slope(b,d.x))-Math.atan(slope(base,d.x))}else g.position.y=d.y+b.low(d.x)-base.low(d.x)}
   anal.children[0].visible=i!==3;for(const set of parts.fins)for(const g of set){const d=g.userData;if(d.x<.3)g.position.y=d.y+b.low(d.x)-base.low(d.x)}
   return b};
- let phase=0,clock=rnd()*9,coil=0,coilV=0;
+ let phase=0,clock=rnd()*9,coil=0,coilV=0,eff=0;
  const pop=v=>v<=0?0:v>=1?1:1+Math.pow(2,-9*v)*Math.sin((v*3.2-.75)*2*PI/3);
  fish.traverse(m=>{if(m.material===finM)m.material=FM});
  return{root,M,parts,fish,lidM,ride:(g,x)=>{g.userData.x=x;g.userData.y=.05;riders.push(g)},wear(slot,i,snap){now[slot]=i;if(slot==='body')this.coat?.(i);if(slot==='teeth'||slot==='horn')this.maw?.(now.horn===4?4:now.teeth);if(snap)k[slot]=k[slot].map((_,j)=>j===i?1:0)},
-  update(dt,{speed=4,open=0,dash=0,flash=0,hurt=0,look=0,brow=0,wind=0}={}){clock+=dt;phase+=dt*speed;const s=1+dash*.8;
+  update(dt,{speed=4,open=0,dash=0,flash=0,hurt=0,look=0,brow=0,wind=0}={}){clock+=dt;phase+=dt*speed;const s=1+dash*.3;
+   // the harder it swims, the wider the wave: the tail sweeps and rises, and the head swings against it
+   eff=lerp(eff,clamp((speed-3)/8),1-Math.exp(-dt*7));fish.rotation.y=Math.sin(phase+.5)*(.05+.21*eff)*(1-.8*clamp(coil));
    for(const sl of lobes)parts[sl].forEach((set,i)=>{k[sl][i]=clamp(k[sl][i]+(now[sl]===i?dt*1.6:-dt*4));const v=now[sl]===i?pop(clamp(k[sl][i]*1.4-.4)):k[sl][i];for(const g of set){g.visible=v>.01;g.scale.setScalar(Math.max(v,.001))}});
    const K=fit(now.tail);
    // the coil: the tail draws slowly aside as a lunge winds up, then a loose spring whips it back through
-   for(let i=0;i<3;i++){const h=dt/3;coilV+=((wind-coil)*(wind>0?90:420)-coilV*(wind>0?17:13))*h;coil+=coilV*h}const far=x=>clamp((.28-x)/1.83,0,1.7)**1.5,still=1-.75*clamp(coil),sw=x=>K.sway(x,phase)*s*still+coil*.7*far(x),lf=x=>K.lift(x,phase)*still-coil*.38*far(x);{const kind=now.body,hd=heads[now.horn===4?4:now.teeth];if(kind){shellOf(K,kind);helmOf(hd,kind)}for(const j in K.shells)K.shells[j].visible=+j===kind;for(const j in hd.helms)hd.helms[j].visible=+j===kind;dorsal.children[0].visible=kind!==2;const d=now.dorsal;if(d){const g=crestOf(K,d);for(const q of g.parent.children)q.visible=q===g}}for(const[geo,rest]of K.bend){const a=geo.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]=rest[i+1]+lf(rest[i]);a[i+2]=rest[i+2]+sw(rest[i])}geo.attributes.position.needsUpdate=true}
+   for(let i=0;i<3;i++){const h=dt/3;coilV+=((wind-coil)*(wind>0?90:420)-coilV*(wind>0?17:13))*h;coil+=coilV*h}const far=x=>clamp((.28-x)/1.83,0,1.7)**1.5,still=1-.75*clamp(coil),sw=x=>K.sway(x,phase)*s*still*(K.k.amp?1.1+.7*eff:1.15+1.75*eff)+coil*.7*far(x),lf=x=>(K.lift(x,phase)*(1.2+1.3*eff)+(K.k.amp?0:(.02+.1*eff)*clamp((.28-x)/1.83,0,1.6)**1.4*Math.sin(x*2.5+phase+1.4)))*still-coil*.38*far(x);{const kind=now.body,hd=heads[now.horn===4?4:now.teeth];if(kind){shellOf(K,kind);helmOf(hd,kind)}for(const j in K.shells)K.shells[j].visible=+j===kind;for(const j in hd.helms)hd.helms[j].visible=+j===kind;dorsal.children[0].visible=kind!==2;const d=now.dorsal;if(d){const g=crestOf(K,d);for(const q of g.parent.children)q.visible=q===g}}for(const[geo,rest]of K.bend){const a=geo.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]=rest[i+1]+lf(rest[i]);a[i+2]=rest[i+2]+sw(rest[i])}geo.attributes.position.needsUpdate=true}
    for(const g of riders){const x=g.userData.x;g.position.z=sw(x);g.rotation.y=-Math.atan((sw(x+.05)-sw(x-.05))/.1)*1.5;if(g.userData.end){g.position.y=K.v(3,0)+.01+lf(x);g.rotation.z=Math.atan((lf(x+.05)-lf(x-.05))/.1)}}
    
    for(const set of parts.fins)for(const g of set){const d=g.userData,q=Math.sin(clock*(3+dash*4)+(d.flap<0?PI:0))*Math.abs(d.flap||.14);g.position.z=d.z+sw(d.x);g.rotation.set(-d.s*(.72+(d.wide||0)+q-dash*.35),d.s*(.22+q*.4),dash*-.3)}
@@ -234,7 +236,7 @@ const swimPatch=(amp,k)=>s=>{s.uniforms.uT=beat;s.vertexShader='uniform float uT
 const foeM=(amp)=>{const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,side:T.DoubleSide});m.onBeforeCompile=swimPatch(amp);m.customProgramCacheKey=()=>'foe'+amp;return m};
 const foeE=(amp,k)=>{const m=new T.MeshBasicMaterial({color:'#1b1330',side:T.BackSide});m.onBeforeCompile=swimPatch(amp,k);m.customProgramCacheKey=()=>'edge'+amp+k;return m};
 const mesh=(g,m)=>new T.Mesh(g,m),ball=(r,c,x,y,z,sc=[1,1,1])=>{const m=mesh(new T.SphereGeometry(r,16,12),std(c));m.position.set(x,y,z);m.scale.set(...sc);return m};
-function fishFoe({key,hinge=.79,col,eye,teeth,fins,extra,wob=.16,line=.02,jawCol}){
+function fishFoe({key,hinge=.79,col,eye,teeth,fins,extra,wob=.24,line=.02,jawCol}){
  const s=new Surf(key,hinge),b=new T.Group(),j=new T.Group(),vc=new T.MeshStandardMaterial({vertexColors:true}),H=s.P(hinge,0),red=std('#6b1230');
  const outline=new T.Group();for(const g of[s.loft(seq(30,k=>k*hinge),-PI/2,PI*1.5,24,col),s.loft(s.headT(14),0,PI,14,col)]){b.add(mesh(g,vc));outline.add(mesh(g,vc))}
  const jl=s.loft(s.headT(14),-PI,0,14,jawCol||col);j.add(mesh(jl,vc));b.add(mesh(s.lining(1,12),red));j.add(mesh(s.lining(-1,12),red));const th=s.throat();th.material=std('#200510');b.add(th);

@@ -470,7 +470,7 @@ function drawMap(){const g=cx,t=time.value,ox=Math.round(M.cx-W/2),oy=Math.round
 
 /* ---------- heads-up display ---------- */
 const bar=(s,v)=>{const q='scaleX('+clamp(v).toFixed(3)+')',el=$(s);if(el.style.transform!==q)el.style.transform=q},txt=(s,v)=>{const el=$(s);if(el.textContent!==String(v))el.textContent=v};
-function hud(){txt('#hp',`HP: ${Math.max(0,Math.ceil(P.hp))}/${maxHp()}`);$('#hp').classList.toggle('low',P.hp<maxHp()*.3);txt('#nm',G.meat);txt('#nw',G.marrow);if(G.mode==='play')txt('#bite','Bite');{const b=mini.on?mini:deep.on&&!['hush','shade'].includes(deep.st)?deep:giants.shown()||(boss.on?boss:null);$('#boss').hidden=!b||G.mode==='map';if(b){txt('#boss .big',b===mini?mini.d.name:b===deep?GLOAM.name:b.id?GIANTS[b.id]:'Old Ironjaw');bar('#boss i',b.hp/b.max)}}const can=nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));$('#me').classList.toggle('go',can)}
+function hud(){txt('#hp',`HP: ${Math.max(0,Math.ceil(P.hp))}/${maxHp()}`);$('#hp').classList.toggle('low',P.hp<maxHp()*.3);txt('#nm',G.meat);txt('#nw',G.marrow);if(G.mode==='play')txt('#bite','Bite');{const b=mini.on?mini:deep.on&&!['hush','shade'].includes(deep.st)?deep:giants.shown()||(boss.on?boss:null);$('#boss').hidden=!b||G.mode==='map';if(b){txt('#boss .big',b===mini?mini.d.name:b===deep?GLOAM.name:b.id?giants.label(b)||GIANTS[b.id]:'Old Ironjaw');bar('#boss i',b.hp/b.max)}}const can=nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));$('#me').classList.toggle('go',can)}
 
 /* ---------- run ---------- */
 const draw=()=>G.mode==='menu'?drawLab():G.mode==='map'||G.mode==='load'?drawMap():drawWorld();
