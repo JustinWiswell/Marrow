@@ -45,8 +45,8 @@ def chapter(browser):
                 if result in ('win', 'map'):
                     break
             done = result == ('win' if area == 'crater' else 'map')
-            took, crystals = page.evaluate('t => [Math.round(marrow.G.secs - t), Object.keys(marrow.G.cry).length]', began)
-            print(f'  {area}: {"done" if done else "stopped at " + result} in {took} s, {crystals} crystals')
+            took, crystals, rivals = page.evaluate('t => [Math.round(marrow.G.secs - t), Object.keys(marrow.G.cry).length, Object.keys(marrow.G.best).length]', began)
+            print(f'  {area}: {"done" if done else "stopped at " + result} in {took} s, {crystals} crystals, {rivals} rivals')
             ok &= done
             if not done:
                 break

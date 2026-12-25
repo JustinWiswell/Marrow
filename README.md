@@ -18,6 +18,7 @@ Then open http://localhost:8000 for the game, or http://localhost:8000/parts/ fo
 |---|---|
 | `index.html` | Page, styles, HUD and menus |
 | `areas.js` | The seven areas: terrain, creatures, currents, crystals and map positions |
+| `rivals.js` | The six rivals: colours, the part each one wears, and how each one fights |
 | `sites.js` | Crystals, wreckage, the watcher and the sea map, all drawn in code |
 | `game.js` | Sea map, controls, combat, boss, saves, pixel renderer |
 | `models.js` | Every model: the player fish, its parts, and the creatures |

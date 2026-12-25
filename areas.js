@@ -28,6 +28,8 @@ export const AREAS=[
   spawn:S({shrimp:[[11,2.4],[18,4],[26,2],[40,3],[50,-1],[59,-2],[90,-1],[101,2.6]],crawler:[[22],[48],[60],[88],[104]],jelly:[[54,1],[92,1.4]],rival:[[16,3],[30,4],[44,1.6],[56,-1],[94,.4]],hunter:[[78,-1.2]]})},
  {id:'crater',dark:0.75,name:"Ironjaw's Crater",line:'The largest light came down here.',boss:1,len:58,nests:[5,17],tint:{water:['#4a3a7a',.45],far:['#2c2a4c',.6],mid:['#241f3c',.6]},map:['#0a0912','#1e1a30','#3c3458','#6a5f8c'],
   floor:x=>swell(x)*(1-smooth(20,26,x)),currents:[],spawn:S({shrimp:[[10,2.6],[13,3.6],[21,2.6]]})}];
+// every outer area ends in a lair: flat ground, a nest just before it, and the creature that owns the place
+for(const a of AREAS)if(!a.boss){const f=a.floor,o=a.len;a.lair=[o+4,o+27];a.len=o+31;a.nests=[...a.nests,o-2];a.floor=x=>f(x)*(1-smooth(o-3,o+3,x))}
 // map places, in map pixels: the ring starts at the reef on the left and runs clockwise
 export const MAP={w:860,h:440,x:430,y:226,r:112};
 AREAS.forEach((a,i)=>{const t=Math.PI-i*Math.PI/3;a.mx=MAP.x+(a.boss?0:Math.cos(t)*MAP.r);a.my=MAP.y-(a.boss?0:Math.sin(t)*MAP.r)});
