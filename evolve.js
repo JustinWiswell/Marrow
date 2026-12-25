@@ -28,5 +28,5 @@ export const PARTS={
   {name:'Shark tail',look:2,meat:75,tier:2,col:2,lane:6,req:2,gives:'Lunge goes twice as far.',costs:'Longer recovery after it.',speed:1.18,lunge:2,rest:1.7},
   {name:'Club tail',look:5,meat:70,tier:2,col:2,lane:7,req:2,gives:'Lunges hit harder and knock foes flying.',costs:'Slower than the fork.',speed:1.05,push:2.2,slam:1.4},
   {name:'Eel tail',look:3,meat:60,marrow:1,tier:2,col:3,lane:6,req:3,gives:'Shocks whatever touches you.',costs:'Slower swimming.',speed:.95,shock:1}]}};
-export const STAGES=[{name:'Hatchling',eat:0},{name:'Juvenile',eat:40},{name:'Adult',eat:100}];
+export const STAGES=[{name:'Hatchling',eat:0},{name:'Juvenile',eat:60},{name:'Adult',eat:180}];
 export const look=(slot,i)=>PARTS[slot].list[i].look??i;

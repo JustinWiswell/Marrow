@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Marrow: Sunlit Reef</title>
-<meta name="claude:search" content="A playable side-scrolling action game level called Sunlit Reef. You swim as a small fish, bite prey, race rival fish for the meat, spend it on teeth, fins and tails that change your model, and fight the armoured boss Old Ironjaw. Drawn in dark 16-bit pixel art of a volcanic early sea, played in landscape with a branching evolution tree, a fixed directional pad that steers at any angle and a Bite button; a creature evolution game in the spirit of 16-bit classics.">
+<title>Marrow</title>
+<meta name="claude:search" content="A playable side-scrolling action game. Seven strange lights fall into an early sea, and you swim between seven areas on a sea map, biting open the crystals that wake each part of your body. You play as a small fish, bite prey, race rival fish for the meat, spend it on teeth, fins and tails that change your model, and fight the armoured boss Old Ironjaw. Drawn in dark 16-bit pixel art of a volcanic early sea, played in landscape with a branching evolution tree, a fixed directional pad that steers at any angle and a Bite button; a creature evolution game in the spirit of 16-bit classics.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <style>
@@ -38,12 +38,14 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:none}#me::before,#
 #say{text-wrap:balance;position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:44%;padding:8px 18px;border-radius:0;background:var(--deeper);font-size:20px;text-align:center;opacity:0;transition:opacity .25s}#say.on{opacity:1}
 #boss{position:absolute;left:50%;top:12px;width:34%;transform:translateX(-10%);color:var(--ink);text-align:center;text-shadow:0 1px 4px #000}#boss .bar i{background:#a13ad0}
 #veil{position:absolute;inset:0;background:var(--deeper);opacity:0;transition:opacity .5s;pointer-events:none}
+#place{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:44%;padding:8px 20px 10px;background:var(--deeper);border:3px solid #17708c;text-align:center;opacity:0;transition:opacity .15s}#place.on{opacity:1}#place b{display:block;font-weight:400;font-size:28px;line-height:1.05}#place small{font-size:19px;line-height:1.1;color:var(--soft)}
+#stage:not(.map) #place{display:none}.map #say{left:auto;right:76px;transform:none;bottom:auto;top:12px;max-width:43%}.intro #say{left:50%;right:auto;transform:translateX(-50%)}.map #bite{background:#39c4e8;font-size:30px}.map #bite.idle{background:#2b4a50;color:#8fa8a8}.intro #pad,.intro #bite,.intro #bars,.intro #me,.intro #pause,.intro #place{visibility:hidden}
 </style>
 <div id="hud" hidden>
 <button id="me" aria-label="Open the evolution menu"><svg viewBox="0 0 40 24" fill="currentColor"><path d="M1 3l9 7C15 3 26 1 33 6l6 6-6 6c-7 5-18 3-23-4l-9 7 3-9z"/><circle cx="31" cy="10" r="2.4" fill="#ffe9c9"/></svg></button>
 <div id="bars"><div id="purse"><b id="hp">HP: 26/26</b><span><svg viewBox="0 0 20 20" shape-rendering="crispEdges"><path d="M2 8h1V6h2V5h5v1h2v1h1v5h-1v2h-2v1H5v-1H3v-2H2z" fill="#a03c20"/><path d="M5 6h5v1H5z" fill="#d9763a"/><path d="M3 8h3v4H3z" fill="#e58f86"/><path d="M13 8h3V6h2v2h1v3h-1v1h-2v-2h-3z" fill="#fff2d8"/></svg><b id="nm">0</b></span><span><svg viewBox="0 0 20 20"><path d="M5 3l4 3 5 5 3 1-2 5-3-1-6-6-4-2z" fill="#ffc83d"/></svg><b id="nw">0</b></span></div></div>
 <div id="boss" hidden><div class="big" style="font-size:26px">Old Ironjaw</div><div class="bar"><i></i></div></div>
-<button id="pause" aria-label="Pause">II</button><div id="pad"><i class="u"></i><i class="l"></i><i class="m"></i><i class="r"></i><i class="d"></i><b id="nub"></b></div><button id="bite">Bite</button><div id="say" role="status"></div></div>
+<button id="pause" aria-label="Pause">II</button><div id="pad"><i class="u"></i><i class="l"></i><i class="m"></i><i class="r"></i><i class="d"></i><b id="nub"></b></div><button id="bite">Bite</button><div id="place"><b></b><small></small></div><div id="say" role="status"></div></div>
 <div id="veil"></div>
 <style>
 .sheet{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px 6%}
@@ -61,16 +63,19 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:none}#me::before,#
 #nodes button{margin:3px 7%;height:58px;max-height:calc(100% - 6px);padding:0 4px;border:3px solid #4a5a50;background:#1d2925;font-size:21px;line-height:1;white-space:nowrap}#nodes span,#nodes em{display:block}#nodes em{font-style:normal;font-size:18px;color:var(--gold)}
 #nodes .shut{background:#121a19;border-color:#2a3532;color:#93a096}#nodes .shut em{color:#8c8258}#nodes .can{border-color:var(--gold)}#nodes .rare{border-style:dashed}#nodes .own{background:#6b3a22;border-color:var(--coral)}#nodes .worn{background:var(--coral);color:var(--deeper)}#nodes .worn em{color:var(--deeper)}#nodes .see{outline:3px solid #fff}
 #mini{height:72px}#info{display:grid;grid-template-columns:112px minmax(0,1fr) auto 25%;gap:0 12px;align-items:center;font-size:19px;line-height:1.12;min-height:70px}#info h3{font-size:27px}#info p{margin:0}#pc{color:#ffb79c}
-#grow1{min-height:56px;border:0;background:var(--coral);color:var(--deeper);font-size:22px;line-height:1;padding:4px}#grow1:disabled{background:var(--line);color:var(--ink)}
+#grow1{grid-column:4;min-height:56px;border:0;background:var(--coral);color:var(--deeper);font-size:22px;line-height:1;padding:4px}#grow1:disabled{background:var(--line);color:var(--ink)}
 #trade{min-height:56px;max-width:112px;background:rgba(7,15,16,.72);border:2px solid var(--gold);color:var(--gold);font-size:18px;line-height:1;padding:4px}
+#tabs .off{opacity:.55}
+#dive{background:var(--deeper);align-items:center;text-align:center}#dive h2{font-size:clamp(38px,14vh,60px)}#dive p{margin:0;font-size:24px;color:var(--soft)}#dive .bar{width:220px;border-color:#17708c}#dive .bar i{background:#39c4e8;transform:scaleX(0)}
 #stop,#win{background:rgba(11,20,19,.85);align-items:center;text-align:center}#stop h2,#win h2{font-size:clamp(30px,10vh,46px)}#win p{margin:0;max-width:560px}
 #legs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#legs button{min-height:48px;border-radius:0;border:2px solid var(--gold);background:var(--deep);padding:6px 14px;font-weight:400;font-size:18px}#legs button[aria-pressed=true]{background:var(--gold);color:var(--deeper)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <section class="sheet" id="title"><h1>Marrow</h1><p id="load">Loading the reef…</p><div class="rowb"><button class="cta" id="start" hidden>Start</button><button class="cta alt" id="fresh" hidden>New game</button></div></section>
 <section class="sheet" id="menu" hidden><header><h2>Evolve</h2><span id="mm"></span><button id="x" aria-label="Close the menu">X</button></header><div id="tabs"></div><div id="tree"><div id="cols"></div><div id="web"><svg id="links" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div id="nodes"></div></div></div><div id="info"><div id="mini"></div><div><h3 id="pn"></h3><p id="pg"></p><p id="pc"></p></div><button id="trade"></button><button id="grow1"></button></div></section>
-<section class="sheet" id="stop" hidden><h2>Paused</h2><div class="rowb"><button class="cta" id="resume">Resume</button><button class="cta alt" id="mute">Sound: on</button></div></section>
-<section class="sheet" id="win" hidden><h2>Old Ironjaw is yours</h2><p id="tally"></p><p>Pick one part to leave its mark on every body you wear from here:</p><div id="legs"></div><p id="next" hidden>Your fins are stiffening into legs. Mangrove Tideflats is the next level to build.</p><button class="cta" id="again">Play the reef again</button></section>
+<section class="sheet" id="dive" hidden><h2 id="dn"></h2><p id="dl"></p><div class="bar"><i></i></div></section>
+<section class="sheet" id="stop" hidden><h2>Paused</h2><div class="rowb"><button class="cta" id="resume">Resume</button><button class="cta alt" id="leave">Back to the map</button><button class="cta alt" id="mute">Sound: on</button></div></section>
+<section class="sheet" id="win" hidden><h2>Old Ironjaw is yours</h2><p id="tally"></p><p>Pick one part to leave its mark on every body you wear from here:</p><div id="legs"></div><p id="next" hidden>Six lights in a perfect ring, and the largest in the middle. Whoever dropped them wanted this. Your fins are stiffening into legs.</p><button class="cta" id="again">Back to the map</button></section>
 </div>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(e.target.tagName!=='LINK'&&l.textContent.startsWith('Loading'))l.textContent='The game could not start in this browser.'},true)</script>
 <script type="module" src="game.js"></script></body></html>

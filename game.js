@@ -1,20 +1,18 @@
-// Marrow, level 1: Sunlit Reef
+// Marrow, chapter 1: the fish. Seven areas joined by a sea map
 import {T,PI,lerp,clamp,rnd,paint,grower,FOES,meatModel,marrowModel,time,beat} from './models.js';
 import {PARTS,STAGES,look} from './evolve.js';
+import {AREAS,MAP,WORD,NEED} from './areas.js';
+import {CRY,GLOW,wreck,watcherArt,seaMap} from './sites.js';
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a));return k*k*(3-2*k)},hyp=Math.hypot;
 
-const SIZES=[{eat:0,s:.47,hp:26},{eat:40,s:.51,hp:32},{eat:100,s:.52,hp:38}];
+const SIZES=[{eat:0,s:.47,hp:26},{eat:60,s:.51,hp:32},{eat:180,s:.52,hp:38}];
 
 /* ---------- the level ---------- */
-const TOP=7,PIT=[112,122],ARENA=[234,264],NESTS=[4,73,148,224];
-const floor=x=>{const flat=smooth(228,234,x),pit=smooth(PIT[0],PIT[0]+3,x)*(1-smooth(PIT[1]-3,PIT[1],x));return(.3*Math.sin(x*.35)+.25*Math.sin(x*.13+1)+.6*smooth(20,26,x)*(1-smooth(30,37,x))+.9*smooth(168,174,x)*(1-smooth(178,186,x)))*(1-flat)-6.4*pit};
-const roof=x=>9.4-4.4*smooth(77,83,x)*(1-smooth(138,144,x))+.45*Math.sin(x*.55)+.9*smooth(108,113,x)*(1-smooth(121,126,x));
-const CURRENTS=[{x0:PIT[0]+2.2,x1:PIT[1]-2.2,y0:-7,y1:1.6,fx:0,fy:7.5},{x0:88,x1:104,y0:2.6,y1:5.4,fx:3,fy:0},{x0:156,x1:170,y0:3.6,y1:7,fx:3.4,fy:0},{x0:192,x1:212,y0:0,y1:3.2,fx:-2.6,fy:0}];
-const SPAWN=[];const add=(k,...xs)=>xs.forEach(([x,y])=>SPAWN.push({k,x,y}));
-add('shrimp',[11,2.2],[14,3.4],[19,1.6],[24,4],[33,2.4],[39,4.6],[45,1.8],[52,3.2],[66,4.4],[80,2],[86,1.4],[101,1.6],[127,2.6],[140,2],[153,3],[164,2.2],[176,4.8],[199,4.8],[216,3]);
-add('crawler',[17],[29],[42],[56],[82],[94],[106],[129],[160],[181],[203]);add('rival',[27,3.4],[38,3],[48,4.4],[57,2.6],[91,2.2],[125,3],[157,4],[168,3.4],[189,2],[206,4],[214,4.6]);
-add('jelly',[84,3.4],[90,2.6],[97,3.6],[103,2.8],[110,3.6],[128,3.4],[137,3],[172,4],[193,4.4],[209,3]);add('gold',[63,3.4]);add('elder',[134]);add('hunter',[185,4]);
+// A is the area being played. The lists below are refilled by layout() each time the fish dives somewhere new.
+let A=AREAS[0];const TOP=7,PIT=[-99,-98],ARENA=[26,56],NESTS=[],CURRENTS=[];
+const floor=x=>A.floor(x)-(A.pit?6.4*smooth(PIT[0],PIT[0]+3,x)*(1-smooth(PIT[1]-3,PIT[1],x)):0);
+const roof=x=>9.4+.45*Math.sin(x*.55)-(A.cave?4.4*smooth(A.cave[0],A.cave[0]+6,x)*(1-smooth(A.cave[1]-6,A.cave[1],x)):0);
 const FOE={shrimp:{hp:3,r:.46,s:.48,loot:5},crawler:{hp:5,r:.55,s:.62,loot:5,shell:1,hit:4},elder:{hp:14,r:.85,s:1.05,loot:15,shell:1,hit:6,elite:1},jelly:{hp:5,r:.52,s:.6,loot:5,hit:5},rival:{hp:8,r:.56,s:.48,loot:5,hit:5,v:8},gold:{hp:22,r:.82,s:.68,loot:15,hit:7,v:9.5,elite:1},hunter:{hp:44,r:1.05,s:1.05,loot:25,hit:11,v:11,elite:1}};
 
 /* ---------- pixel renderer: 32 screen pixels to one world unit, never scaled or rotated after the fact ---------- */
@@ -24,6 +22,8 @@ const hash=(x,y)=>{let n=(x*374761393+y*668265263)|0;n=Math.imul(n^(n>>>13),1274
 const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,s=u*u*(3-2*u),t=v*v*(3-2*v);return lerp(lerp(hash(i,j),hash(i+1,j),s),lerp(hash(i,j+1),hash(i+1,j+1),s),t)};
 const RAMP={water:['#050a10','#08131b','#0b1d25','#10292e','#173634','#234338','#36503a','#51603c','#74713f'],far:['#0c1a20','#11252b','#193438','#254446'],mid:['#060d12','#0c181d','#142528','#1f3533','#30483d','#475c44'],rock:['#080708','#17110f','#2a1f1a','#443326','#664d34','#8d6f47','#b8965f'],alga:['#141a0e','#27331a','#434f20','#6b752e','#97994a'],ember:['#2a0808','#6b160c','#b8330f','#f0701c','#ffc050','#fff0b0'],nest:['#1c120c','#3f2c1c','#6b4d2e','#987347','#c4a06a','#ead0a0'],pillar:['#12080c','#2e141a','#552630','#813c3e','#a95e4e','#cf8e68'],air:['#1a120e','#2c1b12','#432818','#5e3a1e','#7d5528']};
 const C={};for(const k in RAMP)C[k]=RAMP[k].map(hex);
+// each area leans the shared ramps toward its own colour and keeps their brightness, so everywhere stays murky
+const lum=c=>c[0]*.3+c[1]*.55+c[2]*.15,tint=()=>{for(const k of['water','far','mid']){const q=A.tint?.[k],to=q&&hex(q[0]);C[k]=RAMP[k].map(h=>{const c=hex(h);if(!q)return c;const s=lum(c)/lum(to);return c.map((v,i)=>Math.min(255,lerp(v,to[i]*s,q[1])*(A.dark||1)))})}};
 const WW=1024; // backdrop layers repeat every 1024 pixels
 class Layer{constructor(w,h,ox=0,oy=0,loop=true){Object.assign(this,{w,h,ox,oy,loop,d:new ImageData(w,h)})}
  set(x,y,c){x=(x|0)-this.ox;y=(y|0)-this.oy;if(this.loop)x=(x%this.w+this.w)%this.w;else if(x<0||x>=this.w)return;if(y<0||y>=this.h)return;const i=(y*this.w+x)*4,d=this.d.data;d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255}
@@ -34,23 +34,26 @@ function boulder(L,cx,cy,rx,ry,ramp,o={}){cx=Math.round(cx);cy=Math.round(cy);co
   const n=noise((px+sd)*.16,(py-sd)*.2)-.5,n2=noise(px*.5,py*.5)-.5;let l=.2+(-u*.42-v*.66)*.62+Math.sqrt(1-q)*.22+n*.42+n2*.2-(o.dark||0);if(Math.abs(noise((px+sd)*.07,(py+sd*2)*.11)-.5)<.025)l-=.3;if(q>.86&&(v>-.2||q>.94))l=-.1;
   let R=ramp;if(o.alga&&v<-.28-.35*noise(px*.13,sd)&&q<.95){R=C.alga;l+=.1}L.set(px,py,R[Math.floor(clamp(l*(R.length-1)+(bay(px,py)-.5)*.9+.4,0,R.length-1))])}}
 const bed=px=>Math.round(-floor(px/U)*U),lid=px=>Math.round(-roof(px/U)*U);
+const CW=512,CY=-320,CHH=620,chunks=[];
 /* the whole level's rock, as one list that any chunk can paint its share of */
-const COLS=[240,246,253,259],clearOf=(x,r)=>NESTS.every(n=>Math.abs(n-x)>r)&&(x<PIT[0]-1||x>PIT[1]+1)&&COLS.every(c=>Math.abs(c-x)>1.2);
-const ROCKS=[],DOMES=[],lilies=[],cracks=[];
-{let k=0;const h=()=>hash(k++,77);const walk=(x0,x1,f,step,fn)=>{let x=x0,y=f(x),acc=0;while(x<x1){const nx=x+2,ny=f(nx);acc+=hyp(2,ny-y);if(acc>=step*(.8+h()*.4)){acc=0;const l=hyp(4,f(nx+2)-f(nx-2))||1;fn(nx,ny,(f(nx+2)-f(nx-2))/l,4/l)}x=nx;y=ny}};
- for(let row=0;row<4;row++)walk(-540,9150,bed,29,(x,y,s,c)=>{const r=11+h()*(12+row*3),d=6+row*13;ROCKS.push([x-s*d,y+c*d,r,r*.62,'rock',{dark:.03+row*.055,alga:row<2&&c>.8&&h()<.6}])});
- for(let row=2;row>=0;row--)walk(74*U,147*U,lid,30,(x,y,s,c)=>{const r=12+h()*13,d=5+row*14;ROCKS.push([x+s*d,y-c*d,r,r*.66,'rock',{dark:.12+row*.05}])});
- for(let x=9;x<272;x+=5+h()*5)if(clearOf(x,2.4))DOMES.push([x,2+Math.floor(h()*3)]);
- for(let x=-8;x<276;x+=1+h()*2.3){if(!clearOf(x,2.1))continue;const top=(Math.min(roof(x),7)-floor(x))*U,H=Math.min(38+h()*42,top-52);if(H>24)lilies.push({x:Math.round(x*U),h:Math.round(H),p:Math.floor(h()*3),o:x*3})}
- for(let x0=2;x0<272;x0+=6+h()*4){if(x0>PIT[0]-3&&x0<PIT[1]+1)continue;const g={x:x0*U,p:[]};let x=Math.round(x0*U),y=bed(x)+13;for(let i=0;i<62;i++){x++;y+=Math.round((h()-.48)*2.2);const b=bed(x);if(y<b+9)y=b+9;if(y>b+36)y--;g.p.push([x,y,i]);if(h()>.35)g.p.push([x,y+1,i+3]);if(i%13===6){let bx=x,q=y;for(let j=0;j<9;j++){bx+=h()>.5?1:-1;q++;g.p.push([bx,q,i+j])}}}cracks.push(g)}}
+const COLS=[],clearOf=(x,r)=>NESTS.every(n=>Math.abs(n-x)>r)&&(x<PIT[0]-1||x>PIT[1]+1)&&COLS.every(c=>Math.abs(c-x)>1.2)&&(!A.cry||Math.abs(A.cry-x)>r+.6);
+const ROCKS=[],DOMES=[],lilies=[],cracks=[],refill=(a,b)=>{a.length=0;a.push(...b)};let NCH=0;
+function layout(a){A=a;refill(NESTS,a.nests);refill(CURRENTS,a.currents);refill(PIT,a.pit||[-99,-98]);refill(COLS,a.boss?[32,38,45,51]:[]);for(const l of[ROCKS,DOMES,lilies,cracks,chunks])l.length=0;NCH=Math.ceil((a.len*U+920)/CW);
+ const E=a.len+16;let k=AREAS.indexOf(a)*4001;const h=()=>hash(k++,77);const walk=(x0,x1,f,step,fn)=>{let x=x0,y=f(x),acc=0;while(x<x1){const nx=x+2,ny=f(nx);acc+=hyp(2,ny-y);if(acc>=step*(.8+h()*.4)){acc=0;const l=hyp(4,f(nx+2)-f(nx-2))||1;fn(nx,ny,(f(nx+2)-f(nx-2))/l,4/l)}x=nx;y=ny}};
+ for(let row=0;row<4;row++)walk(-540,E*U,bed,29,(x,y,s,c)=>{const r=11+h()*(12+row*3),d=6+row*13;ROCKS.push([x-s*d,y+c*d,r,r*.62,'rock',{dark:.03+row*.055,alga:row<2&&c>.8&&h()<.6}])});
+ if(a.cave)for(let row=2;row>=0;row--)walk((a.cave[0]-3)*U,(a.cave[1]+3)*U,lid,30,(x,y,s,c)=>{const r=12+h()*13,d=5+row*14;ROCKS.push([x+s*d,y-c*d,r,r*.66,'rock',{dark:.12+row*.05}])});
+ for(let x=9;x<E-4;x+=5+h()*5)if(clearOf(x,2.4))DOMES.push([x,2+Math.floor(h()*3)]);
+ for(let x=-8;x<E;x+=(a.lush?.55:a.fire?2.2:1)+h()*(a.lush?1:2.3)){if(!clearOf(x,2.1))continue;const top=(Math.min(roof(x),7)-floor(x))*U,H=Math.min((a.lush?62:38)+h()*(a.lush?80:42),top-(a.lush?24:52));if(H>24)lilies.push({x:Math.round(x*U),h:Math.round(H),p:Math.floor(h()*3),o:x*3})}
+ for(let x0=2;x0<E-4;x0+=a.fire?2.6+h()*1.6:6+h()*4){if(x0>PIT[0]-3&&x0<PIT[1]+1)continue;const g={x:x0*U,p:[]};let x=Math.round(x0*U),y=bed(x)+13;for(let i=0;i<62;i++){x++;y+=Math.round((h()-.48)*2.2);const b=bed(x);if(y<b+9)y=b+9;if(y>b+36)y--;g.p.push([x,y,i]);if(h()>.35)g.p.push([x,y+1,i+3]);if(i%13===6){let bx=x,q=y;for(let j=0;j<9;j++){bx+=h()>.5?1:-1;q++;g.p.push([bx,q,i+j])}}}cracks.push(g)}}
 function dome(L,cx,r){const by=bed(cx)+5;if(cx+r<L.ox||cx-r>L.ox+L.w)return;for(let y=-r*1.3;y<=0;y++)for(let u=-r;u<=r;u++){const q=(u/r)**2+(y/(r*1.3))**2;if(q>1)continue;const band=Math.floor(Math.sqrt(q)*6.5+noise(u*.2+cx,y*.2)*.8);let l=.42-u/r*.2-y/r*.28+(band%2?.14:-.1)+(hash(u|0,y|0)-.5)*.1;if(q>.9)l=0;const R=band%3===2?C.alga:C.rock,X=Math.round(cx+u),Y=Math.round(by+y);L.set(X,Y,R[Math.floor(clamp(l*(R.length-1)+(bay(X,Y)-.5)*.8,0,R.length-1))])}}
-const CW=512,CY=-320,CHH=620,chunks=[],NCH=19;
+
 function paintChunk(i){const ox=i*CW-CW,L=new Layer(CW,CHH,ox,CY,false);
- for(let x=ox;x<ox+CW;x++){const b=bed(x);for(let y=b+4;y<CY+CHH;y++)L.set(x,y,y-b>30?(noise(x*.12,y*.16)>.66?C.rock[1]:C.rock[0]):C.rock[1]);if(x>74*U&&x<147*U){const r=lid(x);for(let y=CY;y<r-3;y++)L.set(x,y,noise(x*.1,y*.13)>.62?C.rock[1]:C.rock[0])}}
+ for(let x=ox;x<ox+CW;x++){const b=bed(x);for(let y=b+4;y<CY+CHH;y++)L.set(x,y,y-b>30?(noise(x*.12,y*.16)>.66?C.rock[1]:C.rock[0]):C.rock[1]);if(A.cave&&x>(A.cave[0]-3)*U&&x<(A.cave[1]+3)*U){const r=lid(x);for(let y=CY;y<r-3;y++)L.set(x,y,noise(x*.1,y*.13)>.62?C.rock[1]:C.rock[0])}}
  for(const[x,y,rx,ry,k,o]of ROCKS)if(x+rx*1.3>ox&&x-rx*1.3<ox+CW)boulder(L,x,y,rx,ry,C[k],o);
  for(const[x,n]of DOMES)for(let j=0;j<n;j++)dome(L,Math.round(x*U)+(j-(n-1)/2)*21,13+(j%2)*4);
  for(const n of NESTS){const c=n*U;if(c<ox-70||c>ox+CW+70)continue;for(let j=0;j<9;j++){const a=j/8*2-1;boulder(L,c+a*44,bed(c+a*44)+1-Math.round((1-Math.abs(a))*0)+(j%2)*4,10,7.5,C.nest,{})}}
  chunks[i]=L.canvas()}
+layout(A);
 let H=234,W=506,S=5,sky,far,mid,front,vents=[];
 function backdrop(){const LH2=H+70;
  {const L=new Layer(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y/H;let v=6.3*Math.pow(1-k,1.35)+.9;const g=hyp((x-W*.62)/W*1.5,k*1.5);v+=2.1*Math.max(0,1-g*1.6);for(const[a,w]of[[.3,.028],[.46,.05],[.62,.035],[.78,.06],[.92,.03]]){const e=Math.abs(x/W-a+k*.2-.04);if(e<w*(1+k))v+=.95*(1-k)*(1-e/(w*(1+k)))**.5}v+=(noise(x*.02,y*.05)-.5)*.7;L.set(x,y,C.water[Math.floor(clamp(v+(bay(x,y)-.5)*.95,0,8))])}sky=L.canvas()}
@@ -83,15 +86,17 @@ const cv=$('#c'),cx=cv.getContext('2d');let cL=0,cT=0;const grid=v=>Math.round(v
 function eggs(g,n,on){const c=sx(n),b=bed(n*U)-cT,t=time.value,glow=on?.5+.5*Math.sin(t*3):0;for(let i=0;i<5;i++){const x=c+(i-2)*12,y=b-7-(i%2)*4;for(const[r,h,k]of[[6,8,'#1c120c'],[5,7,on?(glow>.5?'#f0a040':'#c4803a'):'#987347'],[3,5,on?'#ffd890':'#c4a06a']]){g.fillStyle=k;for(let j=-h;j<=h;j++){const w=Math.round(r*Math.sqrt(1-(j/h)**2));g.fillRect(x-w-(r===3?1:0),y+j-(r===3?1:0),w*2+1,1)}}g.fillStyle='#fff0c8';g.fillRect(x-3,y-4,2,2)}}
 function drawWorld(){const g=cx,t=time.value,sh=calm?0:view.shake,jx=sh>0?Math.round((rnd()-.5)*7*sh):0,jy=sh>0?Math.round((rnd()-.5)*7*sh):0;cL=Math.round(view.x*U-W/2)+jx;cT=Math.round(-view.y*U-H/2)+jy;const dip=Math.max(0,cT+190-(H-234)*-.5|0);
  g.drawImage(sky,0,0);const tile=(im,k,y)=>{const w=im.width,o=((Math.round(cL*k)%w)+w)%w;for(let x=-o;x<W;x+=w)g.drawImage(im,x,y)};
- const py=k=>-Math.min(66,Math.round(clamp((cT+H-60)*k,0,66)));tile(far,.14,py(.12));drawSchool(g);const my=py(.3);
+ const py=k=>-Math.min(66,Math.round(clamp((cT+H-60)*k,0,66)));tile(far,.14,py(.12));drawSchool(g);drawWatcher(g);const my=py(.3);
  for(const v of vents){const x=((v.x-cL*.42)%WW+WW)%WW-(((v.x-cL*.42)%WW+WW)%WW>W+80?WW:0);if(x<-60||x>W+60)continue;for(let i=0;i<24;i++){const k=(i/24+t*.09+v.x*.01)%1,r=2+k*13,X=Math.round(x+Math.sin(k*7+i+t*.4)*k*11+k*k*26),Y=Math.round(v.y+my-k*95),q=Math.max(1,Math.round(r/2));g.fillStyle=k<.07?'#b8330f':k<.13?'#6b160c':i%3?'#0c181d':'#17282b';for(let j=-q;j<=q;j++){if(k>.55&&(Y+j)&1&&Math.abs(j)>q*.3)continue;const w=Math.round(Math.sqrt(q*q-j*j));g.fillRect(X-w,Y+j,w*2+1,1)}}}
  tile(mid,.42,my);
  const top=syy(TOP);if(top>-4){for(let y=0;y<top-1;y++){g.fillStyle=RAMP.air[Math.floor(clamp(4-(top-y)*.09,0,4))];g.fillRect(0,y,W,1)}for(let x=0;x<W;x+=2){const X=x+cL,w=Math.round(Math.sin(X*.05+t*1.4)*1.6+Math.sin(X*.13-t)*1.1);g.fillStyle='#74713f';g.fillRect(x,top+w-1,2,3);g.fillStyle=(X>>1)%5<2?'#d2b47c':'#a88250';g.fillRect(x,top+w-1,2,1)}}
+ drawSite(g,0);
  for(const l of lilies){const x=l.x-cL;if(x>-40&&x<W+40)lily(g,x,bed(l.x)+6-cT,l,t)}
  for(const c of cols){const x=sx(c.x),b=bed(c.x*U)-cT;if(x<-60||x>W+60||c.k<.02)continue;const h=Math.round(226*c.k),j=c.dead&&c.k>.05?Math.round((rnd()-.5)*4):0;g.drawImage(pillarArt,0,0,80,h+4,x-40+j,b-h,80,h+4)}
- walls.forEach(w=>{const x=sx(w.x),b=bed(w.x*U)-cT;if(x>-70&&x<W+70&&w.k>.01){const h=Math.round(262*w.k);g.drawImage(wallArt,0,0,110,h+10,x-55,b-h,110,h+10)}});
+ if(A.boss)walls.forEach(w=>{const x=sx(w.x),b=bed(w.x*U)-cT;if(x>-70&&x<W+70&&w.k>.01){const h=Math.round(262*w.k);g.drawImage(wallArt,0,0,110,h+10,x-55,b-h,110,h+10)}});
  for(let i=Math.floor((cL+CW)/CW);i<=Math.floor((cL+W+CW)/CW);i++)if(chunks[i])g.drawImage(chunks[i],i*CW-CW-cL,CY-cT);
  for(const k of cracks)if(k.x-cL<W+4&&k.x-cL>-80)for(const[x,y,i]of k.p){g.fillStyle=RAMP.ember[Math.floor(2.1+2.4*(.5+.5*Math.sin(i*.22-t*2.4)))];g.fillRect(x-cL,y-cT,1,1)}
+ drawSite(g,1);
  NESTS.forEach((n,i)=>{if(Math.abs(n-view.x)<W/U)eggs(g,n,i===G.nest)});
  for(const s of ST){const c=s.c,up=c.fy!==0,x=sx(up?lerp(c.x0,c.x1,s.v):c.fx>0?lerp(c.x0,c.x1,s.u):lerp(c.x1,c.x0,s.u)),y=syy(up?lerp(c.y0,c.y1,s.u):lerp(c.y0,c.y1,s.v)),n=Math.round(4+14*Math.sin(s.u*PI));g.fillStyle=s.w>.5?'#86b3a0':'#4f8580';up?g.fillRect(x,y,1,n):g.fillRect(x,y,n,1)}
  for(const w of weeds){const x=sx(w.x);if(x<-20||x>W+20)continue;const y=bed(w.x*U)-cT+4,ripe=w.gone<=0,k=ripe?1:clamp(1-w.gone/8)*.6+.25;for(let b=0;b<4;b++){const h=Math.round((22+(b*9+w.o*3|0)%14)*k);for(let i=0;i<h;i++){const q=x+(b-1.5)*4+Math.round(Math.sin(t*1.5+w.o+b+i*.13)*i*.13);g.fillStyle='#0c140a';g.fillRect(q-1,y-i,4,1);g.fillStyle=i>h-4?'#b6c25a':i%4<2?'#6b8a34':'#4a6a2a';g.fillRect(q,y-i,2,1);if(i%5===3){g.fillStyle='#6b8a34';g.fillRect(q+(i%2?2:-1),y-i,1,1)}}}
@@ -104,6 +109,13 @@ function drawWorld(){const g=cx,t=time.value,sh=calm?0:view.shake,jx=sh>0?Math.r
  for(const p of pops){const x=sx(p.x)-6,y=syy(p.y)-Math.round(p.t*20),d=p.n>1?['111','001','111','100','111']:['010','110','010','010','111'];for(const[o,c]of[[1,'#0b1413'],[0,'#d8f08a']]){g.fillStyle=c;g.fillRect(x+o,y+4+o,6,2);g.fillRect(x+2+o,y+2+o,2,6);d.forEach((r,j)=>{for(let i=0;i<3;i++)if(r[i]==='1')g.fillRect(x+8+i*2+o,y+j*2+o,2,2)})}}
  g.fillStyle='#74713f';for(const[a,b,k]of SNOW){const x=((a-cL*(.5+k)-t*4)%(W+20)+W+20)%(W+20)|0,y=((b-cT*(.5+k)+t*(5+k*7))%H+H)%H|0;if(k>.4||(x+y)%2)g.fillRect(x,y,1,1)}
  if(cT+H<bed(view.x*U)+80)tile(front,1.5,0)}
+// the crystal and the wreck it came in. pass 0 is behind the bed, pass 1 in front of it
+function drawSite(g,pass){const X=A.cry??41,x=sx(X),b=bed(X*U)-cT,t=time.value;if(x<-260||x>W+260)return;
+ if(!pass){const w=A.art??=wreck(AREAS.indexOf(A));g.drawImage(w,x-(A.boss?115:138),b-84);if(!A.boss)return}else if(A.boss)return;
+ const lit=A.boss?G.beat?0:1:!G.cry[A.slot],k=A.boss?'big':'',im=CRY[k?(lit?'bigLit':'bigDim'):lit?'lit':'dim'];if(lit){const q=GLOW[calm?1:Math.round(1+Math.sin(t*2.2))];g.drawImage(q,x-100,b-136)}
+ const j=siteHit>0?Math.round((rnd()-.5)*5):0;g.drawImage(im,x-(im.width>>1)+j,b-im.height+9);if(lit&&!calm)for(let i=0;i<7;i++){const u=(t*.22+i/7)%1;g.fillStyle=i%2?'#a8f2ff':'#39c4e8';g.fillRect(Math.round(x+Math.sin(i*2.4+t*.6)*(20+i*4)),Math.round(b-8-u*96),1,u<.7?2:1)}}
+// something keeps an eye on the experiment: a hard black shape far off, just after a crystal is taken
+let siteHit=0,watcher=null;function drawWatcher(g){const w=watcher;if(!w)return;const t=w.t,go=smooth(5.2,6.6,t),x=Math.round(lerp(W+60,W*.66,smooth(0,2.6,t))+go*W*.5),y=Math.round(H*.2+Math.sin(t*1.3)*3-go*go*H*.6);g.drawImage(watcherArt,x-46,y);for(let i=-1;i<2;i++){g.fillStyle=t>2.6&&t<5.2?(Math.floor(t*5)%3===i+1?'#ffffff':'#17708c'):'#39c4e8';g.fillRect(x+i*18-1,y+9,3,2)}}
 function drawLab(){cx.drawImage(sky,0,0);cx.drawImage(far,-120,0);cx.drawImage(mid,-330,30);labCam.position.set(0,0,0);sprites(lab,labCam);cx.drawImage(gl.domElement,0,0)}
 const SNOW=Array.from({length:60},()=>[rnd()*900,rnd()*300,rnd()]);
 const walls=[ARENA[0]-1.3,ARENA[1]+1.3].map((x,i)=>({x,k:i}));
@@ -111,10 +123,11 @@ const walls=[ARENA[0]-1.3,ARENA[1]+1.3].map((x,i)=>({x,k:i}));
 /* ---------- particles and current streaks ---------- */
 const B=Array.from({length:130},()=>({l:0,x:0,y:0,vx:0,vy:0,s:0,g:0,c:'#fff'}));let bi=0;
 const puff=(x,y,n,f=1,c='#a3b8a0',s=.05,g=1)=>{while(n--){const a=rnd()*6.3,v=rnd()*f*3;Object.assign(B[bi=(bi+1)%130],{l:.5+rnd()*.6,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:s*(.5+rnd()),g,c})}};
-const ST=Array.from({length:44},(_,i)=>({c:CURRENTS[i%4],u:rnd(),v:rnd(),w:rnd()}));
+const ST=[];
 
 /* ---------- seaweed to graze: one ripe bulb heals 1, two heal 2, and it grows back ---------- */
-const weeds=[];for(let x=12,i=0;x<232;x+=6.5+hash(i,55)*4.5,i++)if(clearOf(x,2.6))weeds.push({x,n:1+(hash(i,56)>.55?1:0),gone:0,o:i*1.7});for(const x of[243,249.5,256])weeds.push({x,n:2,gone:0,o:x});
+const weeds=[];function plant(){weeds.length=0;const n=AREAS.indexOf(A)*50;for(let x=12,i=0;x<A.len-2;x+=6.5+hash(i,55+n)*4.5,i++)if(!(A.boss&&x>24)&&clearOf(x,2.6)&&(!A.pit||x<PIT[0]-1||x>PIT[1]+1))weeds.push({x,n:1+(hash(i,56+n)>.55?1:0),gone:0,o:i*1.7});if(A.boss)for(const x of[35,41.5,48])weeds.push({x,n:2,gone:0,o:x});
+ refill(ST,Array.from({length:CURRENTS.length?CURRENTS.length*12:0},(_,i)=>({c:CURRENTS[i%CURRENTS.length],u:rnd(),v:rnd(),w:rnd()})))}
 const pops=[];const pop=(x,y,n)=>pops.push({x,y,n,t:0});
 /* ---------- distant schools: silhouettes that cross the far water now and then ---------- */
 const KINDS=[{n:34,rows:['...##....','#.######.','#########','#.#####..','....#....'],gap:11,v:26},{n:18,rows:['.....##......','##..######...','.###########.','..###########','.##########..','##...###.....'],gap:19,v:20},{n:8,rows:['##.......###.........','.##....########......','..################...','...##################','..################...','.##....#######.......','##......###..........'],gap:34,v:14}];
@@ -125,48 +138,54 @@ function drawSchool(g){const s=school;if(!s)return;const X=s.x-(view.x*U-s.cam)*
 
 /* ---------- sound: tiny synth, no files ---------- */
 let AC,mute=false,theme=0;const tone=(f,d,type='sine',v=.15,to=f,w=0)=>{if(!AC||mute)return;const t=AC.currentTime+w,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)};
-const SFX={wind:()=>tone(85,.34,'triangle',.13,150),hm:()=>{tone(330,.14,'triangle',.14,300);tone(392,.26,'triangle',.16,620,.17)},graze:()=>{tone(520,.07,'triangle',.1,430);tone(390,.09,'triangle',.08,520,.06)},bite:()=>tone(320,.08,'square',.06,120),hit:()=>{tone(180,.12,'triangle',.25,70);tone(700,.04,'square',.05,300)},clank:()=>{tone(1300,.12,'triangle',.12,900);tone(1950,.08,'sine',.06,1500)},eat:()=>{tone(420,.09,'sine',.18,640);tone(640,.1,'sine',.14,900,.07)},hurt:()=>tone(240,.3,'sawtooth',.12,70),grow:()=>[330,415,494,659].forEach((f,i)=>tone(f,.3,'triangle',.15,f,i*.09)),marrow:()=>[659,880,1109].forEach((f,i)=>tone(f,.3,'sine',.15,f,i*.08)),crash:()=>{tone(90,.6,'sawtooth',.25,28);tone(60,.8,'square',.12,25)},roar:()=>{tone(75,1.1,'sawtooth',.2,40);tone(112,1,'sawtooth',.1,50)},no:()=>tone(160,.12,'square',.05,120)};
+const SFX={fall:()=>{tone(1500,.5,'sine',.07,180);tone(70,.5,'triangle',.22,34,.42)},chime:()=>[988,1480,2217].forEach((f,i)=>tone(f,.5,'sine',.09,f*1.005,i*.05)),watch:()=>{tone(138,2.4,'sine',.1,139);tone(207,2.4,'sine',.07,206,.3);tone(1660,.12,'square',.02,1660,2.7);tone(1660,.12,'square',.02,1660,3.1)},wind:()=>tone(85,.34,'triangle',.13,150),hm:()=>{tone(330,.14,'triangle',.14,300);tone(392,.26,'triangle',.16,620,.17)},graze:()=>{tone(520,.07,'triangle',.1,430);tone(390,.09,'triangle',.08,520,.06)},bite:()=>tone(320,.08,'square',.06,120),hit:()=>{tone(180,.12,'triangle',.25,70);tone(700,.04,'square',.05,300)},clank:()=>{tone(1300,.12,'triangle',.12,900);tone(1950,.08,'sine',.06,1500)},eat:()=>{tone(420,.09,'sine',.18,640);tone(640,.1,'sine',.14,900,.07)},hurt:()=>tone(240,.3,'sawtooth',.12,70),grow:()=>[330,415,494,659].forEach((f,i)=>tone(f,.3,'triangle',.15,f,i*.09)),marrow:()=>[659,880,1109].forEach((f,i)=>tone(f,.3,'sine',.15,f,i*.08)),crash:()=>{tone(90,.6,'sawtooth',.25,28);tone(60,.8,'square',.12,25)},roar:()=>{tone(75,1.1,'sawtooth',.2,40);tone(112,1,'sawtooth',.1,50)},no:()=>tone(160,.12,'square',.05,120)};
 const music=dt=>{theme-=dt;if(theme>0||!AC||mute)return;const fight=boss.on;theme=fight?.42:3.2;music.i=(music.i||0)+1;if(fight)tone([98,98,117,87][music.i%4],.35,'triangle',.13);else{tone([196,220,165,147][music.i%4],3,'sine',.05);tone([294,330,247,220][(music.i+1)%4],2.6,'sine',.03,undefined,1.4)}};
 
 /* ---------- state ---------- */
 const hero=grower(),model=grower();world.add(hero.root);lab.add(model.root);
-const G={mode:'title',meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:{},worn:{},got:{},tips:{},size:0};
+const G={mode:'title',meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:{},worn:{},got:{},tips:{},size:0,cry:{},at:0,beat:0};
 const P={x:4,y:2.4,vx:0,vy:0,f:1,p:0,hp:26,cd:0,bite:9,hit:null,lunge:0,rest:0,inv:0,flash:0,latch:null,dead:0,yaw:0,sc:.36,shockT:0};
-const foes=[],items=[],cols=COLS.map(x=>({x,dead:false,k:1}));
-const boss={g:bare(FOES.boss()),on:false,hp:92,max:92,x:256,y:3,f:-1,st:'wait',t:0,n:0,yaw:PI,flash:0};boss.g.scale.setScalar(2);world.add(boss.g);boss.g.visible=false;
+const foes=[],items=[],cols=[];
+const boss={g:bare(FOES.boss()),on:false,hp:92,max:92,x:48,y:3,f:-1,st:'wait',t:0,n:0,yaw:PI,flash:0};boss.g.scale.setScalar(2);world.add(boss.g);boss.g.visible=false;
 const part=s=>s==='teeth'&&G.worn.horn===4?PARTS.horn.list[4]:PARTS[s].list[G.worn[s]],stat=k=>{let v=1;for(const s in PARTS)v*=PARTS[s].list[G.worn[s]][k]??1;return v},hornUp=()=>part('horn').ram&&(!part('horn').uses||P.horn>0),maxHp=()=>SIZES[G.size].hp;
 const input={x:0,y:0,down:false,held:0};
 let sayT=0;const say=(t,d=3.4)=>{$('#say').textContent=t;$('#say').classList.add('on');sayT=d},tip=(k,t,d)=>{if(!G.tips[k]){G.tips[k]=1;say(t,d)}};
-const KEY='marrow-reef-2',save=()=>{try{const{meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size}=G;localStorage.setItem(KEY,JSON.stringify({meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size}))}catch{}},load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)),o=d?.own?.teeth;
+const KEY='marrow-reef-2',save=()=>{try{const{meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat}=G;localStorage.setItem(KEY,JSON.stringify({meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat}))}catch{}},load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)),o=d?.own?.teeth;
  // saves from before the Nipper jaws: slide the later jaws along one place, and count the new set as grown if any of them were
- if(o&&o.length===4){o.splice(1,0,o[1]||0);if(d.worn.teeth>0)d.worn.teeth++}return d}catch{return null}};
+ if(o&&o.length===4){o.splice(1,0,o[1]||0);if(d.worn.teeth>0)d.worn.teeth++}
+ // saves from before the sea map: any branch already grown counts as having had its crystal
+ if(d&&!d.cry){d.cry={};d.at=0;d.nest=0;for(const k in d.own)if(d.own[k].some((v,i)=>v&&i))d.cry[k]=1}return d}catch{return null}};
 const mkFoe=o=>{const d=FOE[o.k],g=bare(FOES[o.k]());world.add(g);if(o.k==='rival')g.userData.mat.color.set('#c8b898');if(o.k==='jelly'){const m=g.userData.mat;m.transparent=false;m.opacity=1;m.color.set('#8a5a7a')}const e={...o,d,g,x0:o.x,y0:o.y??0,again:0};foes.push(e);reset(e)};
 const reset=e=>{Object.assign(e,{x:e.x0,y:e.d.shell?floor(e.x0):e.y0,vx:0,vy:0,f:-1,yaw:PI,hp:e.d.hp,s:e.d.s,loot:e.d.loot,st:'roam',t:rnd()*2,dead:0,mad:0,stun:0,flash:0,stole:0,shockT:0});e.g.visible=false;e.g.scale.setScalar(e.s)};
-SPAWN.forEach(mkFoe);
+const stock=()=>{for(const e of foes)world.remove(e.g);foes.length=0;A.spawn.forEach(mkFoe);refill(cols,COLS.map(x=>({x,dead:false,k:1})))};
+const settle=a=>{layout(a);tint();plant();backdrop();stock()};
 const drop=(k,x,y,v,o={})=>{const m=k==='meat'?meatModel():marrowModel();m.scale.setScalar(k==='meat'?(v>5?.95:.72):.9);m.position.set(x,y,.1);world.add(m);items.push({k,x,y,v,m,t:0,vx:(rnd()-.5)*2,vy:1.4,...o})};
-const secrets=()=>{for(const[id,x,y]of[['pit',117,-5.3],['ledge',99,4.6]])if(!G.got[id])drop('marrow',x,y,1,{keep:1,still:1,id})};
+const secrets=()=>{if(A.secret&&!G.got[A.secret[0]])drop('marrow',A.secret[1],A.secret[2],1,{keep:1,still:1,id:A.secret[0]})};
 const clearItems=f=>{for(let i=items.length-1;i>=0;i--)if(f(items[i])){world.remove(items[i].m);items.splice(i,1)}};
-function fresh(){Object.assign(G,{meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:Object.fromEntries(Object.keys(PARTS).map(k=>[k,PARTS[k].list.map((_,i)=>i?0:1)])),worn:Object.fromEntries(Object.keys(PARTS).map(k=>[k,0])),got:{},tips:{},size:0})}
-function begin(d){fresh();if(d)Object.assign(G,d);clearItems(()=>1);foes.forEach(e=>{e.again=0;reset(e)});secrets();dress(true);respawn();G.mode='play'}
+function fresh(){Object.assign(G,{meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:Object.fromEntries(Object.keys(PARTS).map(k=>[k,PARTS[k].list.map((_,i)=>i?0:1)])),worn:Object.fromEntries(Object.keys(PARTS).map(k=>[k,0])),got:{},tips:{},size:0,cry:{},at:0,beat:0})}
+function begin(d){fresh();if(d)Object.assign(G,d);clearItems(()=>1);dress(true);P.hp=maxHp();P.horn=3;toMap(!d)}
 const dress=snap=>{hero.age(G.size);model.age(G.size);for(const s in PARTS)hero.wear(s,s==='horn'&&part('horn').uses&&P.horn<=0?0:look(s,G.worn[s]),snap)};
-function respawn(){P.horn=3;dress(true);Object.assign(P,{x:NESTS[G.nest],y:floor(NESTS[G.nest])+1.6,vx:0,vy:0,f:1,p:0,hp:maxHp(),dead:0,inv:1.5,lunge:0,latch:null,bite:9,rest:0,idle:0,peek:0,near:0});foes.forEach(e=>{if(e.x0>P.x-12&&!e.dead||e.st==='gone')e.dead||reset(e)});resetBoss();view.x=P.x+2;view.y=3.4}
-function resetBoss(){weeds.forEach(w=>w.gone=0);Object.assign(boss,{on:false,hp:boss.max,x:256,y:3,f:-1,st:'wait',t:0,n:0,flash:0,yaw:PI});boss.g.visible=true;cols.forEach(c=>{c.dead=false;c.k=1})}
+function respawn(){P.horn=3;dress(true);Object.assign(P,{x:NESTS[G.nest],y:floor(NESTS[G.nest])+1.6,vx:0,vy:0,f:1,p:0,hp:maxHp(),dead:0,inv:1.5,lunge:0,latch:null,bite:9,rest:0,idle:0,peek:0,near:0});foes.forEach(e=>{if(e.x0>P.x-12&&!e.dead)reset(e)});resetBoss();view.x=P.x+2;view.y=3.4}
+function resetBoss(){weeds.forEach(w=>w.gone=0);Object.assign(boss,{on:false,hp:boss.max,x:48,y:3,f:-1,st:'wait',t:0,n:0,flash:0,yaw:PI});boss.g.visible=!!A.boss;cols.forEach(c=>{c.dead=false;c.k=1})}
 const view={x:6,y:3.4,h:6.9,shake:0};let freeze=0;
 
 /* ---------- combat ---------- */
 function hurt(n,fx,fy){if(P.inv>0||P.dead||G.mode!=='play')return;P.hp-=n*(P.latch?1.5:1)*stat('taken');P.idle=0;P.latch=null;P.inv=1;P.flash=1;const l=hyp(fx,fy)||1;P.vx+=fx/l*7;P.vy+=fy/l*5;view.shake=.35;SFX.hurt();puff(P.x,P.y,8,1,'#b8433f',.06);if(P.hp<=0)die()}
-function die(){P.dead=.01;const lost=Math.floor(G.meat*.25);clearItems(i=>i.mine);G.meat-=lost;if(lost){drop('meat',P.x>ARENA[0]-2?ARENA[0]-6:P.x,P.x>ARENA[0]-2?2:Math.max(P.y,floor(P.x)+.6),lost,{keep:1,mine:1})}puff(P.x,P.y,22,1.3,'#e07a34',.08);say(lost?`You left ${lost} meat where you fell`:'Back to the nest',3)}
+function die(){P.dead=.01;const lost=Math.floor(G.meat*.25);clearItems(i=>i.mine);G.meat-=lost;if(lost){const far=A.boss&&P.x>ARENA[0]-2;drop('meat',far?ARENA[0]-6:P.x,far?2:Math.max(P.y,floor(P.x)+.6),lost,{keep:1,mine:1})}puff(P.x,P.y,22,1.3,'#e07a34',.08);say(lost?`You left ${lost} meat where you fell`:'Back to the nest',3)}
 function strike(e,n){const d=e.d,t=part('teeth');let k=d.shell?(t.shell??.4):1;if(d.shell&&k<1){SFX.clank();tip('shell','Shells blunt your bite. Armour jaws shear through them.')}else SFX.hit();e.hp-=n*k;e.flash=1;freeze=Math.max(freeze,.045);e.mad=1;const push=stat('push')*(e.k==='hunter'?1.2:4);e.vx+=P.f*push;if(e.st==='wind'&&!d.elite)e.st='roam',e.t=.6;puff(e.x,e.y+(d.shell?.3:0),6,.9,k<1?'#ffe9c9':'#b8433f',.055);if(e.hp<=0)kill(e)}
 function kill(e){if(e.dead)return;e.dead=.01;G.kills++;if(P.latch===e)P.latch=null;const v=(e.d.loot+e.stole)*(e.again>=3?.5:1);drop('meat',e.x,e.y+.2,Math.ceil(v));if(e.d.elite||rnd()<.05)drop('marrow',e.x+.3,e.y+.5,1);puff(e.x,e.y,14,1.2,'#a3b8a0',.07);tip('meat','Eat the meat before it rots or a rival takes it')}
 const bossZones=()=>[['tail',boss.x-boss.f*2.5,boss.y,1.05],['mid',boss.x-boss.f*.5,boss.y,1.15],['head',boss.x+boss.f*1.75,boss.y-.1,1.2]];
 function strikeBoss(z,n){const t=part('teeth'),k=z==='tail'?1:z==='mid'?.35:t.crush?.4:0;if(!k){SFX.clank();puff(boss.x+boss.f*1.8,boss.y,5,1,'#ffe9c9',.06);tip('armour','His head is armour. Go for the soft tail.');return false}SFX.hit();boss.hp-=n*k;boss.flash=1;freeze=Math.max(freeze,.05);puff(P.x+P.f*.6,P.y,8,1,'#b8433f',.07);if(boss.hp<=0)bossDead();return true}
 const mouth=()=>{const l=P.sc*(part('horn').sword?2.1:1.5);return[P.x+P.f*Math.cos(P.p)*l,P.y+Math.sin(P.p)*l]};
-function snap(n,reach,seen){const[mx,my]=mouth();let any=false;for(const e of foes){if(e.dead||seen.has(e)||Math.abs(e.x-P.x)>5)continue;const ey=e.y+(e.d.shell?.25:0);if(hyp(e.x-mx,ey-my)<e.d.r*(e.s/e.d.s)+reach){seen.add(e);any=true;if(part('teeth').latch&&!P.latch&&e.hp>3){P.latch=e;P.lt=2.2;P.lx=P.x-e.x;P.ly=P.y-e.y}strike(e,n)}}
+// a crystal takes three bites. What is inside goes into the fish and wakes one branch of its body
+let siteHp=3;function bite(mx,my,seen){if(!A.slot||G.cry[A.slot]||seen.has(A)||hyp(mx-A.cry,my-floor(A.cry)-1.1)>1.5)return false;seen.add(A);siteHit=.25;SFX.chime();view.shake=.25;puff(mx,my,12,1.3,'#a8f2ff',.07);if(--siteHp<=0)claim();return true}
+function claim(){G.cry[A.slot]=1;P.hp=maxHp();P.grew=1;P.inv=2;freeze=.3;SFX.grow();view.shake=.8;puff(A.cry,floor(A.cry)+1.4,50,2.2,'#39c4e8',.1);puff(A.cry,floor(A.cry)+1.4,24,1.6,'#ffffff',.07);say(`The ${WORD[A.slot]} crystal is part of you now. Your ${PARTS[A.slot].name.toLowerCase()} can evolve.`,5.5);watcher={t:-2.2};save()}
+function snap(n,reach,seen){const[mx,my]=mouth();let any=bite(mx,my,seen);for(const e of foes){if(e.dead||seen.has(e)||Math.abs(e.x-P.x)>5)continue;const ey=e.y+(e.d.shell?.25:0);if(hyp(e.x-mx,ey-my)<e.d.r*(e.s/e.d.s)+reach){seen.add(e);any=true;if(part('teeth').latch&&!P.latch&&e.hp>3){P.latch=e;P.lt=2.2;P.lx=P.x-e.x;P.ly=P.y-e.y}strike(e,n)}}
  if(boss.on&&boss.hp>0&&!seen.has(boss)){let b=null,bd=9;for(const[z,x,y,r]of bossZones()){const d=hyp(x-mx,y-my)-r;if(d<reach&&d<bd){bd=d;b=z}}if(b){seen.add(boss);any=true;if(strikeBoss(b,n)&&part('teeth').latch&&b==='tail'&&!P.latch){P.latch=boss;P.lt=2.2;P.lx=P.x-boss.x;P.ly=P.y-boss.y}}}return any}
 function startBite(){if(P.cd>0||P.rest>0||P.dead||P.latch)return;const t=part('teeth');P.cd=t.cd;P.bite=0;P.hit=new Set();P.hit2=new Set();SFX.bite();let best=null,bd=2.2;for(const e of foes){if(e.dead)continue;const d=hyp(e.x-P.x,e.y-P.y);if(d<bd&&(e.x-P.x)*P.f>-.2){bd=d;best=e}}if(best){P.vx+=(best.x-P.x)/bd*2.2;P.vy+=(best.y-P.y)/bd*2.6}}
 function eat(it){SFX[it.k==='meat'?'eat':'marrow']();puff(it.x,it.y,7,.7,it.k==='meat'?'#b8433f':'#ffd34d',.05);if(it.id)G.got[it.id]=1;if(it.k==='marrow'){G.marrow++;tip('marrow','Marrow buys the strongest parts');return}
- G.meat+=it.v;if(!it.mine)G.eaten+=it.v;P.hp=Math.min(maxHp(),P.hp+maxHp()*.04*Math.max(1,it.v/5));while(G.size<2&&G.eaten>=SIZES[G.size+1].eat){G.size++;hero.age(G.size);P.hp=maxHp();P.flash=0;P.grew=1;SFX.grow();puff(P.x,P.y,20,1.2,'#ffc050',.07);say(['','You are a juvenile now. A new column of the tree is open.','You grew into a minnow! The adult column of the tree is open.'][G.size],4.5)}
- if(G.meat>=24)tip('evolve','You can afford a new part. Tap the fish, top left.',5)}
+ G.meat+=it.v;if(!it.mine)G.eaten+=it.v;P.hp=Math.min(maxHp(),P.hp+maxHp()*.04*Math.max(1,it.v/5));while(G.size<2&&G.eaten>=SIZES[G.size+1].eat){G.size++;hero.age(G.size);P.hp=maxHp();P.flash=0;P.grew=1;SFX.grow();puff(P.x,P.y,20,1.2,'#ffc050',.07);say(['','You are a juvenile now. A new column of the tree is open.','You are an adult now. The adult column of the tree is open.'][G.size],4.5)}
+ if(nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i)))tip('evolve','You can afford a new part. Tap the fish, top left.',5)}
 
 /* ---------- rivals and other life ---------- */
 function foeStep(e,dt){const d=e.d;if(e.dead){e.dead+=dt;e.y+=dt*.3;e.g.scale.setScalar(e.s*Math.max(.001,1-e.dead*4));if(e.dead>.3)e.g.visible=false;if(e.dead>45&&Math.abs(P.x-e.x0)>16&&!d.elite){e.again++;reset(e)}return}
@@ -195,7 +214,7 @@ function foeStep(e,dt){const d=e.d;if(e.dead){e.dead+=dt;e.y+=dt*.3;e.g.scale.se
  const M=g.userData.mat,w=e.st==='wind'?.55+.45*Math.sin(time.value*30):0;if(e.k==='jelly')M.emissiveIntensity=.1+e.flash*2;else{M.emissive.set(e.flash>0?'#ffd890':'#ff3a1a');M.emissiveIntensity=Math.max(e.flash*.45,w*.6)}}
 
 /* ---------- Old Ironjaw ---------- */
-function bossStep(dt){const b=boss;b.flash=Math.max(0,b.flash-dt*5);b.t-=dt;let open=.15,shake=0,pitch=0;
+function bossStep(dt){if(!A.boss)return;const b=boss;b.flash=Math.max(0,b.flash-dt*5);b.t-=dt;let open=.15,shake=0,pitch=0;
  if(!b.on){if(P.x>ARENA[0]+2.5&&!P.dead&&b.st==='wait'){b.on=true;b.st='roar';b.t=1.7;SFX.roar();view.shake=.8;say('Old Ironjaw. Make him ram the coral, then bite his tail.',4.5)}b.y=3+Math.sin(time.value*.8)*.2}
  else if(b.st==='roar'){open=1;shake=.05}
  else if(b.st==='dying'){b.y-=dt*.35;pitch=lerp(0,-.5,clamp(3-b.t));if(rnd()<dt*14)puff(b.x+(rnd()-.5)*5,b.y+(rnd()-.5)*2,5,1.2,'#ffb36b',.1);if(b.t<=0){b.g.visible=false;b.st='gone';b.on=false;puff(b.x,b.y,50,2,'#fff',.12);for(let i=0;i<4;i++)drop('meat',b.x+(i-1.5)*.9,b.y+1,15,{keep:1});for(let i=0;i<3;i++)drop('marrow',b.x+(i-1)*.9,b.y+1.6,1,{keep:1});say('Eat his Marrow',4);b.won=5}}
@@ -238,10 +257,12 @@ function heroStep(dt){peekStep(dt);if(P.dead){P.dead+=dt;hero.root.visible=P.dea
  // terrain: slide along the bed and roof; the surface is a hard lid, fish do not leave the water
  const r=P.sc*.62;for(const o of[-.45,0,.45]){const lo=floor(P.x+o)+r-Math.abs(o)*.3;if(P.y<lo){const over=lo-P.y,sl=(floor(P.x+.2)-floor(P.x-.2))/.4;if(Math.abs(sl)>1.2){P.x-=Math.sign(sl)*Math.min(over*.6,.2);P.y+=Math.min(over*.35,.12)}else P.y=lo;P.vy=Math.max(P.vy,0)}}
  const hi=Math.min(TOP-r*.7,roof(P.x)-r);if(P.y>hi){P.y=hi;P.vy=Math.min(P.vy,0)}P.y=Math.max(P.y,floor(P.x)+r*.5);
- const x0=boss.on?ARENA[0]+.6:-2,x1=ARENA[1]-.6;P.x=clamp(P.x,x0,x1);
+ const x0=boss.on?ARENA[0]+.6:-2,x1=A.boss?ARENA[1]-.6:A.len+2;P.x=clamp(P.x,x0,x1);
  if(P.bite>.05&&P.bite<.17&&P.lunge<=0&&P.hit&&!P.latch)snap(t.dmg,.46+P.sc*.35,P.hit);if(t.twice&&P.bite>.2&&P.bite<.32&&P.lunge<=0&&P.hit2)snap(t.dmg,.46+P.sc*.35,P.hit2);
  for(let i=items.length-1;i>=0;i--){const it=items[i],d=hyp(it.x-P.x,it.y-P.y);if(d<1.35&&it.t>.18){it.x=lerp(it.x,P.x+P.f*.4,dt*9);it.y=lerp(it.y,P.y,dt*9)}if(d<.78&&it.t>.18){world.remove(it.m);items.splice(i,1);eat(it)}}
  for(const w of weeds){if(w.gone>0){w.gone-=dt;continue}if(P.hp<maxHp()&&Math.abs(P.x-w.x)<.95&&P.y<floor(w.x)+1.7){P.hp=Math.min(maxHp(),P.hp+w.n);w.gone=35;SFX.graze();pop(w.x,floor(w.x)+1.1,w.n);puff(w.x,floor(w.x)+.6,6,.6,'#a9d04a',.05)}else if(Math.abs(P.x-w.x)<4&&P.hp<maxHp()-3)tip('weed','Graze the seaweed to heal a little')}
+ if(A.slot&&!G.cry[A.slot]&&Math.abs(P.x-A.cry)<6)tip('crystal','That light is not from here. Bite it.',4);
+ if(!boss.on&&boss.st==='wait'&&(P.x<-1.2&&input.x<-.3||P.x>A.len+1.2&&input.x>.3)){leave();return}
  NESTS.forEach((x,i)=>{const at=Math.abs(P.x-x)<1.7&&P.y<floor(x)+3;if(at&&(P.atNest!==i)){P.atNest=i;P.hp=maxHp();if(P.horn<3){P.horn=3;dress()}if(i>=G.nest&&i!==0||i!==G.nest){G.nest=i;SFX.marrow();puff(x,floor(x)+.8,14,1,'#ffc050',.06);say('Nest reached. You are healed and saved.',2.6)}save()}else if(!at&&P.atNest===i)P.atNest=null})}
 let beatT=0;const steps=(a,n)=>Math.round(a/PI*n)/n*PI;
 function heroDraw(dt){const v=hyp(P.vx,P.vy);P.sc=lerp(P.sc,SIZES[G.size].s,dt*3);P.p=lerp(P.p,clamp(Math.atan2(P.vy,Math.abs(P.vx)+1.2),-.8,.8),1-Math.exp(-dt*9));P.yaw=lerp(P.yaw,P.f>0?-.32:PI+.32,1-Math.exp(-dt*11));
@@ -260,6 +281,7 @@ function step(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList.re
  heroDraw(dt);
  for(const b of B)if(b.l>0){b.l-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=1-2*dt;b.vy+=(b.g*1.3-b.vy*2)*dt}
  for(const s of ST)s.u=(s.u+dt*(s.c.fy?1.1:.32))%1;
+ siteHit-=dt;if(watcher){const w=watcher.t;watcher.t+=dt;if(w<0&&watcher.t>=0)SFX.watch();if(w<3&&watcher.t>=3)tip('watch','Something is watching you.',3.5);if(watcher.t>7)watcher=null}
  schoolStep(dt);for(let i=pops.length-1;i>=0;i--)if((pops[i].t+=dt)>.9)pops.splice(i,1);
  // vents: slow embers from the bed
  if(rnd()<dt*7){const x=view.x+(rnd()-.5)*16;puff(x,floor(x)+.1,1,.35,rnd()<.5?'#f0701c':'#b8330f',.05,1.1)}
@@ -279,18 +301,18 @@ const at=e=>turned?[e.clientY,innerWidth-e.clientX]:[e.clientX,e.clientY];let si
 const aim=(x,y)=>{const cX=pad.offsetLeft+pad.offsetWidth/2,cY=pad.offsetTop+pad.offsetHeight/2,dx=x-cX,dy=y-cY,l=hyp(dx,dy);const q=l<7?0:Math.min(1,l/46);input.x=l?dx/l*q:0;input.y=l?-dy/l*q:0;lit()};
 const nub=$('#nub'),lit=()=>{const s=v=>Math.abs(v)>.38?Math.sign(v):0;pad.dataset.x=s(input.x);pad.dataset.y=s(input.y);nub.style.transform=`translate(${input.x*46}px,${-input.y*46}px)`},home=()=>{input.x=input.y=0;sid=null;lit()};
 const nearPad=p=>hyp(p[0]-pad.offsetLeft-pad.offsetWidth/2,p[1]-pad.offsetTop-pad.offsetHeight/2)<pad.offsetWidth*.85;
-stage.addEventListener('pointerdown',e=>{if(G.mode!=='play'||e.target.closest('button'))return;const p=at(e);if(sid===null&&nearPad(p)){sid=e.pointerId;stage.setPointerCapture(sid);aim(...p)}else if(p[0]>LW*.5){bid=e.pointerId;press()}});
+stage.addEventListener('pointerdown',e=>{if(G.mode!=='play'&&G.mode!=='map'||e.target.closest('button'))return;const p=at(e);if(sid===null&&nearPad(p)){sid=e.pointerId;stage.setPointerCapture(sid);aim(...p)}else if(p[0]>LW*.5){bid=e.pointerId;press()}});
 stage.addEventListener('pointermove',e=>{if(e.pointerId===sid)aim(...at(e))});let bid=null;
 const lift=e=>{if(e.pointerId===sid)home();else if(e.pointerId===bid)release()};stage.addEventListener('pointerup',lift);stage.addEventListener('pointercancel',lift);
-const press=()=>{if(input.down||G.mode!=='play')return;input.down=true;input.held=0;input.used=false;$('#bite').classList.add('on');startBite()},release=()=>{input.down=false;$('#bite').classList.remove('on')};
+const press=()=>{if(G.mode==='map')return dive();if(input.down||G.mode!=='play')return;input.down=true;input.held=0;input.used=false;$('#bite').classList.add('on');startBite()},release=()=>{input.down=false;$('#bite').classList.remove('on')};
 $('#bite').addEventListener('pointerdown',e=>{e.preventDefault();bid=e.pointerId;press()});stage.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('touchmove',e=>{if(!e.target.closest?.('button'))e.preventDefault()},{passive:false});
 const keys={};const keyMove=()=>{const x=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),y=(keys.ArrowUp||keys.w?1:0)-(keys.ArrowDown||keys.s?1:0),l=hyp(x,y)||1;input.x=x/l;input.y=y/l;lit()};
-addEventListener('keydown',e=>{if(e.repeat)return;keys[e.key]=1;if(e.key===' '||e.key==='j'){if(G.mode==='play'){e.preventDefault();press()}}else if(e.key==='e'){G.mode==='menu'?shut():G.mode==='play'&&openMenu()}else if(e.key==='Escape'||e.key==='p'){G.mode==='menu'?shut():G.mode==='play'?hold():G.mode==='pause'&&go()}else keyMove()});addEventListener('keyup',e=>{keys[e.key]=0;if(e.key===' '||e.key==='j')release();else keyMove()});
+addEventListener('keydown',e=>{if(e.repeat)return;keys[e.key]=1;if(e.key===' '||e.key==='j'){if(G.mode==='play'||G.mode==='map'){e.preventDefault();press()}}else if(e.key==='e'){G.mode==='menu'?shut():openMenu()}else if(e.key==='Escape'||e.key==='p'){G.mode==='menu'?shut():G.mode==='pause'?go():hold()}else keyMove()});addEventListener('keyup',e=>{keys[e.key]=0;if(e.key===' '||e.key==='j')release();else keyMove()});
 
 /* ---------- evolution tree ---------- */
 const sel={slot:'teeth',i:1};const cost=p=>`${p.meat} meat${p.marrow?' + 1 Marrow':''}`;
 // why a part cannot be bought yet, or '' when it can
-const block=(k,i)=>{const p=PARTS[k].list[i];return G.size<p.tier?`Eat ${STAGES[p.tier].eat-G.eaten} more meat to grow`:p.req&&!G.own[k][p.req]?`Needs ${PARTS[k].list[p.req].name}`:G.meat<p.meat?`Needs ${p.meat-G.meat} more meat`:G.marrow<(p.marrow||0)?'Needs 1 Marrow':''};
+const block=(k,i)=>{const p=PARTS[k].list[i];return !G.cry[k]&&i?`Needs the ${WORD[k]} crystal`:G.size<p.tier?`Eat ${STAGES[p.tier].eat-G.eaten} more meat to grow`:p.req&&!G.own[k][p.req]?`Needs ${PARTS[k].list[p.req].name}`:G.meat<p.meat?`Needs ${p.meat-G.meat} more meat`:G.marrow<(p.marrow||0)?'Needs 1 Marrow':''};
 const nodes=Object.entries(PARTS).flatMap(([k,s])=>s.list.map((p,i)=>i?{k,i,p}:0).filter(Boolean));
 $('#tabs').innerHTML=Object.entries(PARTS).map(([k,s])=>`<button id="t-${k}"><b>${s.name}</b><small></small></button>`).join('');for(const k in PARTS)$('#t-'+k).onclick=()=>pick(k,suggest(k));
 // the part to show first in a branch: the next one you can afford, else the next one along, else what you wear
@@ -301,15 +323,16 @@ function branch(k){shown=k;const L=PARTS[k].list,top=L[1].lane,cols=[-1,...new S
  const cx=p=>(cols.indexOf(p.col??-1)+.5)/N*100,cy=p=>((p.lane??top)-top+.5)/rows*100,hw=43/N;$('#web').style.setProperty('--n',N);$('#web').style.setProperty('--r',rows);$('#cols').style.setProperty('--n',N);
  $('#links').innerHTML=L.map((p,i)=>{if(!i)return'';const q=L[p.req||0],x0=cx(q)+hw,x1=cx(p)-hw,m=cx(L[p.req||0])+50/N;return`<path id="w-${i}" d="M${x0} ${cy(q)}H${m}V${cy(p)}H${x1}"/>`}).join('');
  $('#nodes').innerHTML=L.map((p,i)=>`<button id="n-${i}" style="grid-area:${(p.lane??top)-top+1}/${cols.indexOf(p.col??-1)+1}"><span>${p.name}</span><em></em></button>`).join('');L.forEach((_,i)=>$('#n-'+i).onclick=()=>pick(k,i))}
-function openMenu(){if(P.dead||G.mode!=='play')return;G.mode='menu';release();home();$('#menu').hidden=false;$('#hud').hidden=true;model.age(G.size);const n=nodes.find(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));if(n){sel.slot=n.k;sel.i=n.i}else sel.i=suggest(sel.slot);for(const s in PARTS)model.wear(s,look(s,s===sel.slot?sel.i:G.worn[s]),true);drawMenu()}
-function shut(){G.mode='play';$('#menu').hidden=true;$('#hud').hidden=false;dress()}
+let from='play';const awake=()=>G.mode==='play'&&!P.dead||G.mode==='map'&&!(M.intro>0);
+function openMenu(){if(!awake())return;from=G.mode;G.mode='menu';release();home();$('#menu').hidden=false;$('#hud').hidden=true;model.age(G.size);const n=nodes.find(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));if(n){sel.slot=n.k;sel.i=n.i}else{if(!G.cry[sel.slot])sel.slot=Object.keys(PARTS).find(k=>G.cry[k])||sel.slot;sel.i=suggest(sel.slot)}for(const s in PARTS)model.wear(s,look(s,s===sel.slot?sel.i:G.worn[s]),true);drawMenu()}
+function shut(){G.mode=from;$('#menu').hidden=true;$('#hud').hidden=false;dress();if(from==='map')suit()}
 function pick(slot,i){if(slot!==sel.slot)model.wear(sel.slot,look(sel.slot,G.worn[sel.slot]));sel.slot=slot;sel.i=i;model.wear(slot,look(slot,i));drawMenu()}
 function drawMenu(){const k=sel.slot,L=PARTS[k].list;if(shown!==k)branch(k);$('#mm').textContent=`${G.meat} meat, ${G.marrow} Marrow`;
- for(const s in PARTS){const t=$('#t-'+s);t.setAttribute('aria-pressed',s===k);t.className=nodes.some(n=>n.k===s&&!G.own[s][n.i]&&!block(s,n.i))?'can':'';t.lastChild.textContent=PARTS[s].list[G.worn[s]].name}
+ for(const s in PARTS){const t=$('#t-'+s);t.setAttribute('aria-pressed',s===k);t.className=nodes.some(n=>n.k===s&&!G.own[s][n.i]&&!block(s,n.i))?'can':G.cry[s]?'':'off';t.lastChild.textContent=G.cry[s]?PARTS[s].list[G.worn[s]].name:'Dormant'}
  $('#cols').innerHTML=heads.map(c=>`<b class="${c<0||G.size>=Math.min(c,2)?'on':''}">${HEAD[c+1]()}</b>`).join('');
- L.forEach((p,i)=>{const own=G.own[k][i],on=G.worn[k]===i,b=own?'':block(k,i),shut=!own&&(G.size<p.tier||p.req&&!G.own[k][p.req]),n=$('#n-'+i);n.className=[p.marrow?'rare':'',own?'own':shut?'shut':b?'':'can',on?'worn':'',sel.i===i?'see':''].join(' ');n.lastChild.textContent=on?'Wearing':own?'Owned':p.meat+' meat';if(i)$('#w-'+i).setAttribute('class',own?'own':shut?'':'can')});
+ L.forEach((p,i)=>{const own=G.own[k][i],on=G.worn[k]===i,b=own?'':block(k,i),shut=!own&&(!G.cry[k]||G.size<p.tier||p.req&&!G.own[k][p.req]),n=$('#n-'+i);n.className=[p.marrow?'rare':'',own?'own':shut?'shut':b?'':'can',on?'worn':'',sel.i===i?'see':''].join(' ');n.lastChild.textContent=on?'Wearing':own?'Owned':p.meat+' meat';if(i)$('#w-'+i).setAttribute('class',own?'own':shut?'':'can')});
  const p=L[sel.i],own=G.own[k][sel.i],on=G.worn[k]===sel.i,b=on?'Wearing':own?(P.atNest!=null?'':'Swap at a nest'):block(k,sel.i),go=$('#grow1');
- $('#pn').textContent=p.name;$('#pg').textContent=p.gives||'Nothing there yet.';$('#pc').textContent=p.costs||'';go.textContent=b||(own?'Wear':'Grow: '+cost(p));go.disabled=!!b;
+ $('#pn').textContent=p.name;$('#pg').textContent=p.gives||'Nothing there yet.';$('#pc').textContent=G.cry[k]||own?p.costs||'':`The crystal is in ${AREAS.find(a=>a.slot===k).name}.`;go.textContent=b||(own?'Wear':'Grow: '+cost(p));go.disabled=!!b;
  $('#trade').hidden=!G.marrow;$('#trade').textContent='1 Marrow for 25 meat'}
 function buy(slot,i){const p=PARTS[slot].list[i],own=G.own[slot][i];if(!own){if(block(slot,i)){SFX.no();return}G.meat-=p.meat;G.marrow-=p.marrow||0;G.own[slot][i]=1;P.hp=Math.min(maxHp(),P.hp+maxHp()*.3);SFX.grow();P.grew=1}G.worn[slot]=i;if(slot==='horn')P.horn=3;sel.slot=slot;sel.i=i;model.wear(slot,look(slot,i));save();drawMenu()}
 $('#grow1').onclick=()=>buy(sel.slot,sel.i);
@@ -318,25 +341,63 @@ $('#trade').onclick=()=>{if(G.marrow){G.marrow--;G.meat+=25;SFX.eat();drawMenu()
 let tapped=0;const tap=(id,fn)=>{const el=$(id);el.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();e.stopPropagation();tapped=performance.now();fn()});el.addEventListener('click',e=>{if(!e.detail)fn()})};
 addEventListener('click',e=>{if(e.detail&&performance.now()-tapped<400){e.stopPropagation();e.preventDefault()}},true);
 tap('#x',()=>shut());tap('#me',()=>openMenu());
-const hold=()=>{G.mode='pause';release();home();$('#stop').hidden=false},go=()=>{G.mode='play';$('#stop').hidden=true};tap('#pause',()=>hold());$('#resume').onclick=go;$('#mute').onclick=()=>{mute=!mute;$('#mute').textContent='Sound: '+(mute?'off':'on')};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play')hold()});
+const hold=()=>{if(!awake()&&!P.dead)return;from=G.mode;G.mode='pause';release();home();$('#stop').hidden=false;$('#leave').hidden=from!=='play'},go=()=>{G.mode=from;$('#stop').hidden=true};tap('#pause',()=>hold());$('#resume').onclick=go;$('#leave').onclick=()=>{$('#stop').hidden=true;leave()};$('#mute').onclick=()=>{mute=!mute;$('#mute').textContent='Sound: '+(mute?'off':'on')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hold()});
 const startAudio=()=>{try{AC??=new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch{}};
-const play=d=>{startAudio();begin(d);$('#title').hidden=$('#win').hidden=true;$('#hud').hidden=false;if(!d)tip('go','Use the pad to swim. Tap Bite to snap up prey.',5)};
-function win(){G.mode='win';save();home();$('#hud').hidden=true;$('#win').hidden=false;const m=Math.floor(G.secs/60),s=Math.floor(G.secs%60);$('#tally').textContent=`${m} min ${s} s, ${G.kills} kills, ${G.eaten} meat eaten`;$('#next').hidden=true;
+const play=d=>{startAudio();begin(d);$('#title').hidden=$('#win').hidden=true;$('#hud').hidden=false};
+function win(){G.mode='win';G.beat=1;save();home();$('#hud').hidden=true;$('#win').hidden=false;const m=Math.floor(G.secs/60),s=Math.floor(G.secs%60);$('#tally').textContent=`${m} min ${s} s, ${G.kills} kills, ${G.eaten} meat eaten, ${taken()} of 6 crystals`;$('#next').hidden=true;
  const list=Object.keys(PARTS).flatMap(k=>G.own[k].map((o,i)=>o&&i?[k,i]:0).filter(Boolean));$('#legs').innerHTML=list.length?list.map(([k,i])=>`<button id="leg-${k}-${i}">${PARTS[k].list[i].name}</button>`).join(''):'<span>You won with no upgrades. That is its own mark.</span>';if(!list.length)$('#next').hidden=false;
- list.forEach(([k,i])=>$(`#leg-${k}-${i}`).onclick=e=>{document.querySelectorAll('#legs button').forEach(b=>b.setAttribute('aria-pressed',b===e.target));$('#next').hidden=false;SFX.marrow();try{localStorage.setItem('marrow-legacy-1',k+':'+i)}catch{}});try{localStorage.removeItem(KEY)}catch{}}
-$('#again').onclick=()=>play();$('#start').onclick=()=>play(load());$('#fresh').onclick=()=>play();
+ list.forEach(([k,i])=>$(`#leg-${k}-${i}`).onclick=e=>{document.querySelectorAll('#legs button').forEach(b=>b.setAttribute('aria-pressed',b===e.target));$('#next').hidden=false;SFX.marrow();try{localStorage.setItem('marrow-legacy-1',k+':'+i)}catch{}})}
+$('#again').onclick=()=>{$('#win').hidden=true;$('#hud').hidden=false;clearItems(()=>1);toMap()};$('#start').onclick=()=>play(load());$('#fresh').onclick=()=>play();
+
+/* ---------- the sea map ---------- */
+const M={x:0,y:0,f:1,yaw:0,p:0,cx:0,cy:0,intro:0,near:null,hit:-1};let chart=null;
+const taken=()=>AREAS.filter(a=>a.slot&&G.cry[a.slot]).length,open=a=>a.boss?taken()>=NEED:a===AREAS[0]||!!G.cry[AREAS[0].slot];
+const suit=()=>{model.age(G.size);for(const s in PARTS)model.wear(s,look(s,G.worn[s]),true)};
+function toMap(intro){chart??=seaMap({Layer,noise,hash,bay,boulder,C:Object.fromEntries(Object.entries(RAMP).map(([k,v])=>[k,v.map(hex)])),hex});release();home();const a=AREAS[G.at]||AREAS[0];Object.assign(M,{x:a.mx+(intro?-46:0),y:a.my+(intro?34:24),f:1,p:0,near:null,intro:intro?.001:0,hit:-1});M.cx=intro?MAP.x:M.x;M.cy=intro?MAP.y:M.y;P.atNest=0;P.dead=0;P.latch=null;boss.on=false;$('#veil').style.opacity=0;G.mode='map';stage.classList.add('map');stage.classList.toggle('intro',!!intro);suit();save();if(!intro)mapTalk()}
+function mapTalk(){const n=taken();if(G.beat)tip('m9','The reef is yours. The lights were never an accident.',5);else if(n===1)tip('m1','The other lights are still out there. Swim to one and dive.',5);else if(n===3)tip('m3','The lights are evenly spaced. Rocks do not fall like that.',5.5);else if(n===4)tip('m4','The centre is stirring. The crater is open.',5);else if(n===6)tip('m6','A perfect ring, with something waiting in the middle.',5)}
+function leave(){if(A.boss&&boss.on)return;G.at=AREAS.indexOf(A);G.nest=0;P.hp=maxHp();clearItems(()=>1);sayT=0;$('#say').classList.remove('on');toMap()}
+// the diving card covers the time it takes to paint the new area
+const ready=a=>{clearItems(()=>1);foes.forEach(e=>{e.again=0;reset(e)});siteHp=3;watcher=null;secrets();G.nest=0;G.at=AREAS.indexOf(a);respawn();P.atNest=0;P.x=NESTS[0];stage.classList.remove('map','intro');G.mode='play';save();if(a===AREAS[0])tip('go','Use the pad to swim. Tap Bite to snap up prey.',5);else tip('edge','Swim off either end of an area to return to the map.',4.5)};
+const whole=()=>chunks.length===NCH&&NCH>0;
+function enter(a,now){G.mode='load';release();home();if(A!==a)settle(a);if(now){for(let i=0;i<NCH;i++)if(!chunks[i])paintChunk(i);ready(a);return}
+ $('#dn').textContent=a.name;$('#dl').textContent=a.line;$('#dive').hidden=false;$('#hud').hidden=true;const t0=performance.now();
+ const next=()=>{let i=0;while(i<NCH&&chunks[i])i++;if(i<NCH){paintChunk(i);bar('#dive i',(i+1)/NCH);setTimeout(next);return}setTimeout(()=>{ready(a);$('#dive').hidden=true;$('#hud').hidden=false},Math.max(0,900-performance.now()+t0))};setTimeout(next,30)}
+function dive(){if(M.intro>0){if(M.intro>.8)endIntro();return}const a=M.near;if(!a)return;if(!open(a)){SFX.no();say(a.boss?`Something seals the crater. ${NEED-taken()} more crystal${NEED-taken()===1?'':'s'} might open it.`:'Too far for a hatchling. Take the crystal in Sunlit Reef first.',3.5);return}SFX.marrow();enter(a)}
+const endIntro=()=>{M.intro=0;stage.classList.remove('intro');say('One came down close to home. Swim to the light and dive.',5)};
+const FALL=.62,T0=1.1;
+function mapStep(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList.remove('on');music(dt);const vw=W/2,vh=H/2;
+ if(M.intro>0){M.intro+=dt;const n=Math.floor((M.intro-T0)/FALL);if(n>M.hit&&n<7){M.hit=n;SFX.fall();if(n===0)say('Seven lights fell into the sea.',4)}if(M.intro>T0+FALL*7+1.6)endIntro()}
+ else{const l=hyp(input.x,input.y);M.x=clamp(M.x+input.x*105*dt,46,MAP.w-46);M.y=clamp(M.y-input.y*105*dt,44,MAP.h-40);if(Math.abs(input.x)>.15)M.f=input.x>0?1:-1;M.p=lerp(M.p,l>.1?clamp(Math.atan2(input.y,Math.abs(input.x)+.3),-.9,.9):0,1-Math.exp(-dt*8))}
+ M.near=M.intro>0?null:AREAS.find(a=>hyp(a.mx-M.x,a.my-M.y)<(a.boss?44:38))||null;
+ const k=1-Math.exp(-dt*4),fx=M.intro>0?MAP.x:M.x,fy=M.intro>0?MAP.y:M.y;M.cx=lerp(M.cx,MAP.w<W?MAP.w/2:clamp(fx,vw,MAP.w-vw),k);M.cy=lerp(M.cy,MAP.h<H?MAP.h/2:clamp(fy,vh,MAP.h-vh),k);
+ M.yaw=lerp(M.yaw,M.f>0?-.32:PI+.32,1-Math.exp(-dt*10));beatT+=dt;if(beatT>1/15){beat.value=time.value;model.update(beatT,{speed:3+hyp(input.x,input.y)*8});beatT=0}
+ const a=M.near,c=$('#place');c.classList.toggle('on',!!a);if(a){txt('#place b',a.name);txt('#place small',!open(a)?a.boss?`Sealed. ${taken()} of ${NEED} crystals`:'Out of reach for now':a.boss?G.beat?'Beaten':a.line:G.cry[a.slot]?`${WORD[a.slot]} crystal taken`:a.line)}txt('#bite',a?'Dive':'Swim');$('#bite').classList.toggle('idle',!a||!open(a))}
+function drawMap(){const g=cx,t=time.value,ox=Math.round(M.cx-W/2),oy=Math.round(M.cy-H/2);g.fillStyle='#050a10';g.fillRect(0,0,W,H);g.drawImage(chart,-ox,-oy);
+ // light moving over the water
+ for(let i=0;i<46;i++){const x=(hash(i,3)*MAP.w+t*(4+hash(i,5)*5))%MAP.w-ox,y=hash(i,4)*MAP.h-oy,w=4+hash(i,6)*12*(.5+.5*Math.sin(t+i));if(x>-20&&x<W&&y>0&&y<H){g.fillStyle=i%3?'#1b3a38':'#2c5048';g.fillRect(x|0,y|0,w|0,1)}}
+ const fell=a=>M.intro>0?M.intro>T0+(AREAS.indexOf(a)+1)*FALL-.08:true,P2=(a)=>[Math.round(a.mx-ox),Math.round(a.my-oy)];
+ // taken crystals join up: around the ring first, then in to the centre once the crater opens
+ const line=(a,b,o)=>{const[x0,y0]=P2(a),[x1,y1]=P2(b),l=hyp(x1-x0,y1-y0),n=Math.floor(l/5);for(let i=6;i<n-5;i++){const k=(i+(calm?0:t*2)%1)/n,p=((i*.09-t*.7+o)%1+1)%1;g.fillStyle=p<.14?'#ffffff':p<.4?'#39c4e8':'#17708c';g.fillRect(Math.round(lerp(x0,x1,k)),Math.round(lerp(y0,y1,k)),2,2)}};
+ const ring=AREAS.filter(a=>a.slot),has=a=>G.cry[a.slot];ring.forEach((a,i)=>{const b=ring[(i+1)%6];if(has(a)&&has(b))line(a,b,i*.2);if(has(a)&&taken()>=NEED)line(a,AREAS[6],i*.2)});
+ for(const a of AREAS){if(!fell(a))continue;const[x,y]=P2(a),done=a.boss?G.beat:has(a),shut=!open(a),q=.5+.5*Math.sin(t*2.6+a.mx);
+  if(!done&&!shut||M.intro>0){g.fillStyle=q>.5?'#165468':'#103a48';for(let j=-17;j<=17;j++)for(let i=-17;i<=17;i++)if(hyp(i,j)<10+q*7&&(x+i+y+j)%2===0&&(i*3+j*5)%4<2)g.fillRect(x+i,y+j,1,1)}
+  const s=a.boss?1.5:1,cL2=done?['#0c1216','#35454c','#7c9096']:shut&&!(M.intro>0)?['#061018','#124a5c','#2a8496']:['#0b2c3a','#39c4e8','#ffffff'];for(const[d,h,w]of[[-5,9,2],[5,8,2],[0,17,3]])for(let i=0;i<h*s;i++){const k=i/(h*s),v=Math.max(0,Math.round(w*s*(k>.65?(1-k)/.35:1)));g.fillStyle=cL2[0];g.fillRect(x+d*s-v-1|0,y+5-i,v*2+3,1);g.fillStyle=cL2[1];g.fillRect(x+d*s-v|0,y+5-i,v*2+1,1);g.fillStyle=cL2[2];g.fillRect(x+d*s-v|0,y+5-i,Math.max(1,v),1)}}
+ if(M.intro>0)AREAS.forEach((a,i)=>{const k=(M.intro-T0-i*FALL)/FALL,[x,y]=P2(a);if(k>0&&k<1){const e=k*k;for(let j=0;j<44;j++){const u=e-j*.011;if(u<0)break;g.fillStyle=j<3?'#ffffff':j<14?'#a8f2ff':j<28?'#39c4e8':'#17708c';const z=j<4?3:j<20?2:1;g.fillRect(Math.round(x+(1-u)*190),Math.round(y-(1-u)*250),z,z)}}
+   const r=(k-.92)*30;if(k>.92&&r<34){g.fillStyle=r<12?'#ffffff':'#39c4e8';for(let j=0;j<40;j++){const q=j/40*PI*2;g.fillRect(Math.round(x+Math.cos(q)*r),Math.round(y+Math.sin(q)*r*.8),r<14?2:1,1)}}});
+ // the fish, in the parts it is wearing
+ const R=model.root;R.visible=true;R.scale.setScalar(.27);R.position.set(grid((M.x-ox)/U),grid(-(M.y-oy)/U+(calm?0:Math.sin(t*2.4)*.05)),0);R.rotation.set(0,steps(M.yaw,14),0);R.rotateZ(steps(M.p,16));labCam.position.set(0,0,0);sprites(lab,labCam);g.drawImage(gl.domElement,0,0)}
 
 /* ---------- heads-up display ---------- */
 const bar=(s,v)=>{const q='scaleX('+clamp(v).toFixed(3)+')',el=$(s);if(el.style.transform!==q)el.style.transform=q},txt=(s,v)=>{const el=$(s);if(el.textContent!==String(v))el.textContent=v};
-function hud(){txt('#hp',`HP: ${Math.max(0,Math.ceil(P.hp))}/${maxHp()}`);$('#hp').classList.toggle('low',P.hp<maxHp()*.3);txt('#nm',G.meat);txt('#nw',G.marrow);$('#boss').hidden=!boss.on;if(boss.on)bar('#boss i',boss.hp/boss.max);const can=nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));$('#me').classList.toggle('go',can)}
+function hud(){txt('#hp',`HP: ${Math.max(0,Math.ceil(P.hp))}/${maxHp()}`);$('#hp').classList.toggle('low',P.hp<maxHp()*.3);txt('#nm',G.meat);txt('#nw',G.marrow);if(G.mode==='play')txt('#bite','Bite');$('#boss').hidden=!boss.on;if(boss.on)bar('#boss i',boss.hp/boss.max);const can=nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));$('#me').classList.toggle('go',can)}
 
 /* ---------- run ---------- */
-const draw=()=>G.mode==='menu'?drawLab():drawWorld();
-fresh();dress(true);secrets();P.x=9;P.y=2.6;view.x=6;const had=load();$('#load').textContent='Start as a small fish. Eat, grow teeth, fins and a tail, and take the reef from Old Ironjaw.';$('#start').hidden=false;$('#start').textContent=had?'Continue':'Start';$('#fresh').hidden=!had;
+const draw=()=>G.mode==='menu'?drawLab():G.mode==='map'||G.mode==='load'?drawMap():drawWorld();
+fresh();settle(A);dress(true);P.x=9;P.y=2.6;view.x=6;const had=load();$('#load').textContent='Seven lights fell into an old sea. You are a small fish, and you are hungry.';$('#start').hidden=false;$('#start').textContent=had?'Continue':'Start';$('#fresh').hidden=!had;
 for(let i=0;i<6;i++)step(.03);
 $('#start').hidden=$('#fresh').hidden=true;const blurb=$('#load').textContent;$('#load').textContent='Loading the reef: 0%';
-let last=0;const frame=n=>{const dt=Math.min(.04,(n-last)/1000);last=n;if(G.mode==='pause'||G.mode==='win')return;G.mode==='menu'?labStep(dt):step(dt);if(G.mode==='play')hud();draw()};
+let last=0;const frame=n=>{const dt=Math.min(.04,(n-last)/1000);last=n;if(G.mode==='pause'||G.mode==='win'||G.mode==='load')return;G.mode==='menu'?labStep(dt):G.mode==='map'?mapStep(dt):step(dt);if(G.mode==='play'||G.mode==='map')hud();draw()};
 const build=i=>{if(i<NCH){paintChunk(i);$('#load').textContent=`Loading the reef: ${Math.round((i+1)/NCH*100)}%`;draw();setTimeout(build,0,i+1);return}$('#load').textContent=blurb;$('#start').hidden=false;$('#fresh').hidden=!had;window.marrow.ready=true;if(!window.marrow.held)gl.setAnimationLoop(frame)};
-window.marrow={school:()=>school,kill,weeds,newSchool,G,P,boss,foes,items,cols,input,view,step,hud,draw,labStep,openMenu,shut,buy,pick,press,release,play,dims:()=>[W,H,S],held:false,stop:()=>{window.marrow.held=true;gl.setAnimationLoop(null)},floor,roof,strikeBoss,win,ARENA};
+window.marrow={school:()=>school,kill,weeds,newSchool,G,P,boss,foes,items,cols,input,view,step,hud,draw,labStep,AREAS,M,mapStep,enter:id=>enter(AREAS.find(a=>a.id===id),true),area:()=>A,leave,dive,toMap,open,win,openMenu,shut,buy,pick,press,release,play,dims:()=>[W,H,S],held:false,stop:()=>{window.marrow.held=true;gl.setAnimationLoop(null)},floor,roof,strikeBoss,ARENA};
 build(0);
