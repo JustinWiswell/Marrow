@@ -1,0 +1,8 @@
+{
+  "name": "marrow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A phone-browser game: hatch as a small fish, eat, and evolve.",
+  "scripts": { "start": "python3 -m http.server 8000", "test": "python3 tests/run.py" },
+  "devDependencies": { "three": "0.170.0" }
+}
