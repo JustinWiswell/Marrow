@@ -20,6 +20,8 @@ Then open http://localhost:8000 for the game, or http://localhost:8000/parts/ fo
 | `areas.js` | The seven areas: terrain, creatures, currents, crystals and map positions |
 | `rivals.js` | The six rivals: colours, the part each one wears, the crystal two of them carry, and how each one fights. Also Gloam's numbers |
 | `giants.js` | Pall the jellyfish and Vault the nautilus: how they are painted, revealed and fought |
+| `dens.js` | The secrets: twelve dens, what opens each one, how they are painted, and what they give |
+| `memories.js` | The six wordless scenes shown by the visitors' wreckage, always in the same order |
 | `sites.js` | Crystals, wreckage, the watcher and the sea map, all drawn in code |
 | `game.js` | Sea map, controls, combat, boss, saves, pixel renderer |
 | `models.js` | Every model: the player fish, its parts, and the creatures |

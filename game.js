@@ -1,8 +1,10 @@
 // Marrow, chapter 1: the fish. Seven areas joined by a sea map
-import {T,PI,lerp,clamp,rnd,paint,grower,FOES,angler,meatModel,marrowModel,time,beat} from './models.js';
+import {T,PI,lerp,clamp,rnd,paint,grower,FORMS,FOES,angler,meatModel,marrowModel,time,beat} from './models.js';
 import {PARTS,STAGES,look} from './evolve.js';
 import {AREAS,MAP,WORD,NEED} from './areas.js';
 import {GIANTS,makeGiants} from './giants.js';
+import {makeDens,PRIZE} from './dens.js';
+import {makeMemories} from './memories.js';
 import {RIVALS,GLOAM,rival} from './rivals.js';
 import {CRY,GLOW,wreck,watcherArt,seaMap} from './sites.js';
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -13,7 +15,8 @@ const SIZES=[{eat:0,s:.47,hp:26},{eat:60,s:.51,hp:32},{eat:180,s:.52,hp:38}];
 /* ---------- the level ---------- */
 // A is the area being played. The lists below are refilled by layout() each time the fish dives somewhere new.
 const walls=[{x:0,k:0},{x:0,k:1}];let A=AREAS[0];const TOP=7,PIT=[-99,-98],ARENA=[26,56],NESTS=[],CURRENTS=[];
-const floor=x=>A.floor(x)-(A.pit?6.4*smooth(PIT[0],PIT[0]+3,x)*(1-smooth(PIT[1]-3,PIT[1],x)):0);
+const ground=x=>{for(const d of A.dens||[]){const q=Math.abs(x-d.x)/d.s;if(q<9)return lerp(A.floor(d.x),A.floor(x),smooth(5.2,9,q))}return A.floor(x)};
+const floor=x=>ground(x)-(A.pit?6.4*smooth(PIT[0],PIT[0]+3,x)*(1-smooth(PIT[1]-3,PIT[1],x)):0);
 const plain=x=>9.4+.45*Math.sin(x*.55)-(A.cave?4.4*smooth(A.cave[0],A.cave[0]+6,x)*(1-smooth(A.cave[1]-6,A.cave[1],x)):0);
 // Vault's shell: a low way in, then a chamber hollowed out of it
 const roof=x=>{if(!A.vault)return plain(x);const[a,b]=A.zone,m=(a+b)/2,u=(x-m)/12.4,w=smooth(a-7,a-3,x)*(1-smooth(b+5,b+9,x)),y=lerp(plain(x),4.4,w);return u*u<1?Math.max(y,2.1+4.7*Math.sqrt(1-u*u)):y};
@@ -38,9 +41,9 @@ function boulder(L,cx,cy,rx,ry,ramp,o={}){cx=Math.round(cx);cy=Math.round(cy);co
   const n=noise((px+sd)*.16,(py-sd)*.2)-.5,n2=noise(px*.5,py*.5)-.5;let l=.2+(-u*.42-v*.66)*.62+Math.sqrt(1-q)*.22+n*.42+n2*.2-(o.dark||0);if(Math.abs(noise((px+sd)*.07,(py+sd*2)*.11)-.5)<.025)l-=.3;if(q>.86&&(v>-.2||q>.94))l=-.1;
   let R=ramp;if(o.alga&&v<-.28-.35*noise(px*.13,sd)&&q<.95){R=C.alga;l+=.1}L.set(px,py,R[Math.floor(clamp(l*(R.length-1)+(bay(px,py)-.5)*.9+.4,0,R.length-1))])}}
 const bed=px=>Math.round(-floor(px/U)*U),lid=px=>Math.round(-roof(px/U)*U);
-const CW=512,CY=-320,CHH=620,chunks=[];let giants=null;
+const CW=512,CY=-320,CHH=620,chunks=[];let giants=null,dens=null;
 /* the whole level's rock, as one list that any chunk can paint its share of */
-const COLS=[],clearOf=(x,r)=>NESTS.every(n=>Math.abs(n-x)>r)&&(x<PIT[0]-1||x>PIT[1]+1)&&COLS.every(c=>Math.abs(c-x)>1.2)&&(!A.cry||Math.abs(A.cry-x)>r+.6);
+const COLS=[],clearOf=(x,r)=>NESTS.every(n=>Math.abs(n-x)>r)&&(x<PIT[0]-1||x>PIT[1]+1)&&COLS.every(c=>Math.abs(c-x)>1.2)&&(!A.cry||Math.abs(A.cry-x)>r+.6)&&(A.dens||[]).every(d=>Math.abs(d.x-x)>r+2.6*d.s+(d.big?.4:0));
 const ROCKS=[],DOMES=[],lilies=[],cracks=[],refill=(a,b)=>{a.length=0;a.push(...b)};let NCH=0;
 function layout(a){A=a;refill(NESTS,a.nests);refill(CURRENTS,a.currents);refill(PIT,a.pit||[-99,-98]);refill(ARENA,a.lair||[26,56]);walls.forEach((w,i)=>{w.x=i?ARENA[1]+1.3:ARENA[0]-1.3;w.k=i});refill(COLS,a.boss?[32,38,45,51]:[]);for(const l of[ROCKS,DOMES,lilies,cracks,chunks])l.length=0;NCH=Math.ceil((a.len*U+920)/CW);
  const E=a.len+16;let k=AREAS.indexOf(a)*4001;const h=()=>hash(k++,77);const walk=(x0,x1,f,step,fn)=>{let x=x0,y=f(x),acc=0;while(x<x1){const nx=x+2,ny=f(nx);acc+=hyp(2,ny-y);if(acc>=step*(.8+h()*.4)){acc=0;const l=hyp(4,f(nx+2)-f(nx-2))||1;fn(nx,ny,(f(nx+2)-f(nx-2))/l,4/l)}x=nx;y=ny}};
@@ -107,7 +110,7 @@ function drawWorld(){if(giants.shell.st==='outside'){giants.drawOutside(cx);retu
  for(const s of ST){const c=s.c,up=c.fy!==0,x=sx(up?lerp(c.x0,c.x1,s.v):c.fx>0?lerp(c.x0,c.x1,s.u):lerp(c.x1,c.x0,s.u)),y=syy(up?lerp(c.y0,c.y1,s.u):lerp(c.y0,c.y1,s.v)),n=Math.round(4+14*Math.sin(s.u*PI));g.fillStyle=s.w>.5?'#86b3a0':'#4f8580';up?g.fillRect(x,y,1,n):g.fillRect(x,y,n,1)}
  for(const w of weeds){const x=sx(w.x);if(x<-20||x>W+20)continue;const y=bed(w.x*U)-cT+4,ripe=w.gone<=0,k=ripe?1:clamp(1-w.gone/8)*.6+.25;for(let b=0;b<4;b++){const h=Math.round((22+(b*9+w.o*3|0)%14)*k);for(let i=0;i<h;i++){const q=x+(b-1.5)*4+Math.round(Math.sin(t*1.5+w.o+b+i*.13)*i*.13);g.fillStyle='#0c140a';g.fillRect(q-1,y-i,4,1);g.fillStyle=i>h-4?'#b6c25a':i%4<2?'#6b8a34':'#4a6a2a';g.fillRect(q,y-i,2,1);if(i%5===3){g.fillStyle='#6b8a34';g.fillRect(q+(i%2?2:-1),y-i,1,1)}}}
   if(ripe)for(let b=0;b<w.n;b++){const q=x+(w.n>1?b*11-6:0)+Math.round(Math.sin(t*1.6+w.o+b)*2),Y=y-37-(b%2)*5+Math.round(Math.sin(t*2+b));g.fillStyle='#0c140a';g.fillRect(q-3,Y-2,7,5);g.fillRect(q-2,Y-3,5,7);g.fillStyle='#a9d04a';g.fillRect(q-2,Y-2,5,5);g.fillStyle=Math.sin(t*4+w.o)>0?'#f4ffb0':'#dcf08a';g.fillRect(q-1,Y-1,2,2)}}
- giants.drawShell(g);
+ dens.draw(g);giants.drawShell(g);
  // creatures sit on whole pixels
  for(const o of world.children)if(o.isGroup||o.isMesh){o.userData.p=[o.position.x,o.position.y];o.position.x=grid(o.position.x);o.position.y=grid(o.position.y)}
  cam.position.set(cL/U,-cT/U,0);sprites(world,cam);g.drawImage(gl.domElement,0,0);for(const o of world.children)if(o.userData.p)[o.position.x,o.position.y]=o.userData.p;
@@ -157,15 +160,15 @@ const music=dt=>{theme-=dt;if(theme>0||!AC||mute)return;const fight=boss.on||min
 
 /* ---------- state ---------- */
 const hero=grower(),model=grower();world.add(hero.root);lab.add(model.root);
-const G={mode:'title',meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:{},worn:{},got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{}};
+const G={mode:'title',meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:{},worn:{},got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{},found:{},taught:{},form:''};
 const gem={x:0,y:0,vy:0,show:false,free:false};
 const P={x:4,y:2.4,vx:0,vy:0,f:1,p:0,hp:26,cd:0,bite:9,hit:null,lunge:0,rest:0,inv:0,flash:0,latch:null,dead:0,yaw:0,sc:.36,shockT:0};
 const foes=[],items=[],cols=[];
 const boss={g:bare(FOES.boss()),on:false,hp:92,max:92,x:48,y:3,f:-1,st:'wait',t:0,n:0,yaw:PI,flash:0};boss.g.scale.setScalar(2);world.add(boss.g);boss.g.visible=false;
-const part=s=>s==='teeth'&&G.worn.horn===4?PARTS.horn.list[4]:PARTS[s].list[G.worn[s]],stat=k=>{let v=1;for(const s in PARTS)v*=PARTS[s].list[G.worn[s]][k]??1;return v},hornUp=()=>part('horn').ram&&(!part('horn').uses||P.horn>0),maxHp=()=>SIZES[G.size].hp;
+const part=s=>s==='teeth'&&G.worn.horn===4?PARTS.horn.list[4]:PARTS[s].list[G.worn[s]],stat=k=>{let v=1;for(const s in PARTS)v*=PARTS[s].list[G.worn[s]][k]??1;return k==='speed'&&G.form?v*FORMS[G.form].speed:v},hornUp=()=>part('horn').ram&&(!part('horn').uses||P.horn>0),maxHp=()=>SIZES[G.size].hp+(G.form?FORMS[G.form].hp:0);
 const input={x:0,y:0,down:false,held:0};
 let sayT=0;const say=(t,d=3.4)=>{$('#say').textContent=t;$('#say').classList.add('on');sayT=d},tip=(k,t,d)=>{if(!G.tips[k]){G.tips[k]=1;say(t,d)}};
-const KEY='marrow-reef-2',save=()=>{try{const{meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best}=G;localStorage.setItem(KEY,JSON.stringify({meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best}))}catch{}},load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)),o=d?.own?.teeth;
+const KEY='marrow-reef-2',save=()=>{try{const{meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best,found,taught,form}=G;localStorage.setItem(KEY,JSON.stringify({meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best,found,taught,form}))}catch{}},load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)),o=d?.own?.teeth;
  // saves from before the Nipper jaws: slide the later jaws along one place, and count the new set as grown if any of them were
  if(o&&o.length===4){o.splice(1,0,o[1]||0);if(d.worn.teeth>0)d.worn.teeth++}
  // saves from before the sea map: any branch already grown counts as having had its crystal
@@ -177,25 +180,29 @@ const settle=a=>{layout(a);tint();plant();backdrop();stock()};
 const drop=(k,x,y,v,o={})=>{const m=k==='meat'?meatModel():marrowModel();m.scale.setScalar(k==='meat'?(v>5?.95:.72):.9);m.position.set(x,y,.1);world.add(m);items.push({k,x,y,v,m,t:0,vx:(rnd()-.5)*2,vy:1.4,...o})};
 const secrets=()=>{if(A.secret&&!G.got[A.secret[0]])drop('marrow',A.secret[1],A.secret[2],1,{keep:1,still:1,id:A.secret[0]})};
 const clearItems=f=>{for(let i=items.length-1;i>=0;i--)if(f(items[i])){world.remove(items[i].m);items.splice(i,1)}};
-function fresh(){Object.assign(G,{meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:Object.fromEntries(Object.keys(PARTS).map(k=>[k,PARTS[k].list.map((_,i)=>i?0:1)])),worn:Object.fromEntries(Object.keys(PARTS).map(k=>[k,0])),got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{}})}
+function fresh(){R2.pend=null;Object.assign(G,{meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:Object.fromEntries(Object.keys(PARTS).map(k=>[k,PARTS[k].list.map((_,i)=>i?0:1)])),worn:Object.fromEntries(Object.keys(PARTS).map(k=>[k,0])),got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{},found:{},taught:{},form:''})}
 function begin(d){fresh();if(d)Object.assign(G,d);clearItems(()=>1);dress(true);P.hp=maxHp();P.horn=3;toMap(!d)}
-const dress=snap=>{hero.age(G.size);model.age(G.size);for(const s in PARTS)hero.wear(s,s==='horn'&&part('horn').uses&&P.horn<=0?0:look(s,G.worn[s]),snap)};
-function respawn(){P.horn=3;dress(true);Object.assign(P,{x:NESTS[G.nest],y:floor(NESTS[G.nest])+1.6,vx:0,vy:0,f:1,p:0,hp:maxHp(),dead:0,inv:1.5,lunge:0,latch:null,bite:9,rest:0,idle:0,peek:0,near:0});foes.forEach(e=>{if(e.x0>P.x-12&&!e.dead)reset(e)});resetBoss();view.x=P.x+2;view.y=3.4}
+const dress=snap=>{hero.form(G.form);model.form(G.form);hero.age(G.size);model.age(G.size);for(const s in PARTS)hero.wear(s,s==='horn'&&part('horn').uses&&P.horn<=0?0:look(s,G.worn[s]),snap)};
+function respawn(){P.horn=3;P.heart=0;dress(true);Object.assign(P,{x:NESTS[G.nest],y:floor(NESTS[G.nest])+1.6,vx:0,vy:0,f:1,p:0,hp:maxHp(),dead:0,inv:1.5,lunge:0,latch:null,bite:9,rest:0,idle:0,peek:0,near:0});foes.forEach(e=>{if(e.x0>P.x-12&&!e.dead)reset(e)});resetBoss();view.x=P.x+2;view.y=3.4}
 function resetBoss(){resetMini();weeds.forEach(w=>w.gone=0);Object.assign(boss,{on:false,hp:boss.max,x:48,y:3,f:-1,st:'wait',t:0,n:0,flash:0,yaw:PI});boss.g.visible=!!A.boss;cols.forEach(c=>{c.dead=false;c.k=1})}
 const view={x:6,y:3.4,h:6.9,shake:0};let freeze=0;
 
 /* ---------- combat ---------- */
-function hurt(n,fx,fy){if(P.inv>0||P.dead||G.mode!=='play')return;P.hp-=n*(P.latch?1.5:1)*stat('taken');P.idle=0;P.latch=null;P.inv=1;P.flash=1;const l=hyp(fx,fy)||1;P.vx+=fx/l*7;P.vy+=fy/l*5;view.shake=.35;SFX.hurt();puff(P.x,P.y,8,1,'#b8433f',.06);if(P.hp<=0)die()}
+function hurt(n,fx,fy){if(P.inv>0||P.dead||G.mode!=='play')return;P.hp-=n*(P.latch?1.5:1)*stat('taken');P.idle=0;P.latch=null;P.inv=1;P.flash=1;const l=hyp(fx,fy)||1;P.vx+=fx/l*7;P.vy+=fy/l*5;view.shake=.35;SFX.hurt();puff(P.x,P.y,8,1,'#b8433f',.06);
+ // prizes from the dens: stinging skin hurts back, and a second heart takes one killing blow per dive
+ if(G.found.drift){for(const e of foes)if(!e.dead&&hyp(e.x-P.x,e.y-P.y)<2.3){e.hp-=5;e.flash=1;puff(e.x,e.y,6,1,'#ffe9d8',.05);if(e.hp<=0)kill(e)}if(mini.on&&mini.hp>0&&hyp(mini.x-P.x,mini.y-P.y)<3.2)strikeMini(3)}
+ if(P.hp<=0&&G.found.vents&&!P.heart){P.heart=1;P.hp=Math.ceil(maxHp()*.4);P.inv=2.6;SFX.grow();puff(P.x,P.y,30,1.8,'#d8707a',.09);say('Your second heart takes over. There is not a third.',3.4)}
+ if(P.hp<=0)die()}
 function die(){P.dead=.01;const lost=Math.floor(G.meat*.25);clearItems(i=>i.mine);G.meat-=lost;if(lost){const far=(A.boss||mini.on||giantOn())&&P.x>ARENA[0]-2;drop('meat',far?ARENA[0]-6:P.x,far?2:Math.max(P.y,floor(P.x)+.6),lost,{keep:1,mine:1})}puff(P.x,P.y,22,1.3,'#e07a34',.08);say(lost?`You left ${lost} meat where you fell`:'Back to the nest',3)}
 function strike(e,n){const d=e.d,t=part('teeth');let k=d.shell?(t.shell??.4):1;if(d.shell&&k<1){SFX.clank();tip('shell','Shells blunt your bite. Armour jaws shear through them.')}else SFX.hit();e.hp-=n*k;e.flash=1;freeze=Math.max(freeze,.045);e.mad=1;const push=stat('push')*(e.k==='hunter'?1.2:4);e.vx+=P.f*push;if(e.st==='wind'&&!d.elite)e.st='roam',e.t=.6;puff(e.x,e.y+(d.shell?.3:0),6,.9,k<1?'#ffe9c9':'#b8433f',.055);if(e.hp<=0)kill(e)}
-function kill(e){if(e.dead)return;e.dead=.01;G.kills++;if(P.latch===e)P.latch=null;const v=(e.d.loot+e.stole)*(e.again>=3?.5:1);drop('meat',e.x,e.y+.2,Math.ceil(v));if(e.d.elite||rnd()<.05)drop('marrow',e.x+.3,e.y+.5,1);puff(e.x,e.y,14,1.2,'#a3b8a0',.07);tip('meat','Eat the meat before it rots or a rival takes it')}
+function kill(e){if(e.dead)return;e.dead=.01;G.kills++;if(G.found.trench&&P.hp<maxHp()&&!P.dead){P.hp=Math.min(maxHp(),P.hp+2);pop(e.x,e.y+.6,2)}if(P.latch===e)P.latch=null;const v=(e.d.loot+e.stole)*(e.again>=3?.5:1);drop('meat',e.x,e.y+.2,Math.ceil(v));if(e.d.elite||rnd()<.05)drop('marrow',e.x+.3,e.y+.5,1);puff(e.x,e.y,14,1.2,'#a3b8a0',.07);tip('meat','Eat the meat before it rots or a rival takes it')}
 const bossZones=()=>[['tail',boss.x-boss.f*2.5,boss.y,1.05],['mid',boss.x-boss.f*.5,boss.y,1.15],['head',boss.x+boss.f*1.75,boss.y-.1,1.2]];
 function strikeBoss(z,n){const t=part('teeth'),k=z==='tail'?1:z==='mid'?.35:t.crush?.4:0;if(!k){SFX.clank();puff(boss.x+boss.f*1.8,boss.y,5,1,'#ffe9c9',.06);tip('armour','His head is armour. Go for the soft tail.');return false}SFX.hit();boss.hp-=n*k;boss.flash=1;freeze=Math.max(freeze,.05);puff(P.x+P.f*.6,P.y,8,1,'#b8433f',.07);if(boss.hp<=0)bossDead();return true}
 const mouth=()=>{const l=P.sc*(part('horn').sword?2.1:1.5);return[P.x+P.f*Math.cos(P.p)*l,P.y+Math.sin(P.p)*l]};
 // a crystal takes three bites. What is inside goes into the fish and wakes one branch of its body
 let siteHp=3;function bite(mx,my,seen){if(!A.slot||G.cry[A.slot]||!gem.free||gem.y>.1||seen.has(A)||hyp(mx-gem.x,my-floor(gem.x)-1.1)>1.5)return false;seen.add(A);siteHit=.25;SFX.chime();view.shake=.25;puff(mx,my,12,1.3,'#a8f2ff',.07);if(--siteHp<=0)claim();return true}
 function claim(){G.cry[A.slot]=1;P.hp=maxHp();P.grew=1;P.inv=2;freeze=.3;SFX.grow();view.shake=.8;puff(gem.x,floor(gem.x)+1.4,50,2.2,'#39c4e8',.1);puff(gem.x,floor(gem.x)+1.4,24,1.6,'#ffffff',.07);say(`The ${WORD[A.slot]} crystal is part of you now. Your ${PARTS[A.slot].name.toLowerCase()} can evolve.`,5.5);if(taken()===3||taken()===6)watcher={t:-2.2};save()}
-function snap(n,reach,seen){const[mx,my]=mouth();let any=bite(mx,my,seen);for(const e of foes){if(e.dead||seen.has(e)||Math.abs(e.x-P.x)>5)continue;const ey=e.y+(e.d.shell?.25:0);if(hyp(e.x-mx,ey-my)<e.d.r*(e.s/e.d.s)+reach){seen.add(e);any=true;if(part('teeth').latch&&!P.latch&&e.hp>3){P.latch=e;P.lt=2.2;P.lx=P.x-e.x;P.ly=P.y-e.y}strike(e,n)}}
+function snap(n,reach,seen){const[mx,my]=mouth();let any=bite(mx,my,seen)||dens.bite(mx,my,seen);for(const e of foes){if(e.dead||seen.has(e)||Math.abs(e.x-P.x)>5)continue;const ey=e.y+(e.d.shell?.25:0);if(hyp(e.x-mx,ey-my)<e.d.r*(e.s/e.d.s)+reach){seen.add(e);any=true;if(part('teeth').latch&&!P.latch&&e.hp>3){P.latch=e;P.lt=2.2;P.lx=P.x-e.x;P.ly=P.y-e.y}strike(e,n)}}
  if(mini.on&&mini.hp>0&&!seen.has(mini)){const s=mini.d.s,near=[-1.1,-.3,.5,1.2].some(o=>hyp(mini.x+mini.f*o*s-mx,mini.y-my)<.5*s+reach);if(near){seen.add(mini);any=true;strikeMini(n)}}
  if(deep.on&&deep.hp>0&&deep.st!=='hush'&&deep.st!=='shade'&&deep.st!=='dawn'&&!seen.has(deep)&&hyp(deep.lx-mx,deep.ly-my)<.95+reach){seen.add(deep);any=true;strikeDeep(n)}
  if(!seen.has(giants)&&giants.bite(mx,my,reach,n)){seen.add(giants);any=true;freeze=Math.max(freeze,.045)}
@@ -286,6 +293,7 @@ function miniStep(dt){const m=mini,d=m.d;if(!A.boss)walls.forEach((w,i)=>w.k=ler
  m.bt+=dt;if(m.bt>(wind||dash?1/30:1/15)){m.body.update(m.bt,{open,speed,dash,wind,hurt:m.flash*.7,flash:wind||m.st==='gust'?.5+.5*Math.sin(time.value*28):0});m.bt=0}}
 
 /* ---------- the painted giants, Pall and Vault, borrow these tools from the game ---------- */
+dens=makeDens({P,G,U,SFX,puff,hurt,say,tip,drop,save,part,hornUp,floor,rnd,noise,bay,Layer,boulder,hex,time,calm,sx,syy,view,input,foes,items,found:id=>found(id),get A(){return A},get W(){return W},get C(){return C}});
 giants=makeGiants({P,G,U,SFX,tone,puff,hurt,say,tip,drop,dropGem,save,part,floor,rnd,hash,noise,bay,Layer,hex,taken:()=>taken(),time,calm,sx,syy,view,input,cine:v=>stage.classList.toggle('cine',v),get A(){return A},get W(){return W},get H(){return H},get cL(){return cL},get back(){return sky}});
 /* ---------- Gloam: the light at the bottom of the trench is his ---------- */
 const deep={on:false,st:'none',t:0,hp:0,max:1,x:0,y:0,open:0,r:0,halo:0,lx:0,ly:0,flash:0,turn:0,hang:[2.05,.2],body:null,root:new T.Group()};
@@ -328,9 +336,10 @@ function heroStep(dt){peekStep(dt);if(P.dead){P.dead+=dt;hero.root.visible=P.dea
  const t=part('teeth');P.cd-=dt;P.rest-=dt;P.inv-=dt;P.bite+=dt;P.flash=Math.max(0,P.flash-dt*3);P.grew=Math.max(0,(P.grew||0)-dt);
  P.wind=input.down&&!input.used&&P.rest<=0&&!P.latch&&!P.lunge?clamp((input.held-.1)/.26):0;if(P.wind>0&&!P.wound)SFX.wind();P.wound=P.wind>0;if(input.down){input.held+=dt;if(input.held>.42&&!P.lunge&&P.rest<=0&&!P.latch&&!input.used){input.used=true;P.lunge=.26*stat('lunge');P.rammed=0;P.hit=new Set();P.bite=0;const l=hyp(input.x,input.y);P.lx2=l>.25?input.x/l:P.f;P.ly2=l>.25?input.y/l:0;SFX.bite();puff(P.x-P.f*.6,P.y,8,1)}}
  const grip=part('fins').grip&&(P.y<floor(P.x)+1.5||P.y>roof(P.x)-1.3||Math.min(...[-1.3,1.3].map(o=>P.y-floor(P.x+o)))<.4);
+ P.after=(P.after??9)+dt;if(P.again&&P.lunge<=0){P.again=0;P.chained=1;P.lunge=.26*stat('lunge');P.rest=0;P.rammed=0;P.hit=new Set();P.bite=0;const l=hyp(input.x,input.y);P.lx2=l>.25?input.x/l:P.f;P.ly2=l>.25?input.y/l:0;input.used=true;SFX.bite();puff(P.x-P.f*.6,P.y,14,1.3,'#ffe9a0')}else if(P.after>.7)P.chained=0;
  if(P.latch){const e=P.latch;P.lt-=dt;P.x=lerp(P.x,e.x+P.lx,.5);P.y=lerp(P.y,e.y+P.ly,.5);P.vx=P.vy=0;P.dr=(P.dr||0)+dt;if(P.dr>.25){P.dr=0;P.hp=Math.min(maxHp(),P.hp+.8);if(e===boss)strikeBoss('tail',1.6);else strike(e,1.6);freeze=0}if(P.lt<0||P.latch&&P.latch!==boss&&P.latch.dead){P.latch=null;P.vx=-P.f*4;P.cd=.4}}
  else{const sp=4.7*stat('speed')*(1+G.size*.04),tr=5.2*stat('turn');
-  if(P.lunge>0){P.lunge-=dt;P.vx=P.lx2*12.5;P.vy=P.ly2*12.5;if(Math.abs(P.lx2)>.2)P.f=P.lx2>0?1:-1;{const ram=!P.rammed&&hornUp()?part('horn').ram:0;if(snap((t.dmg*(t.twice?3:2)+ram)*stat('slam'),.45,P.hit)&&ram){P.rammed=1;if(part('horn').uses&&--P.horn<=0){SFX.crash();puff(P.x+P.f*.8,P.y+.3,10,1.2,'#d2b47c',.08);dress();tip('snap','Your horn snapped. It regrows at a nest.')}}}if(P.lunge<=0){P.lunge=0;P.rest=.4*stat('rest');P.vx*=.4;P.vy*=.4}}
+  if(P.lunge>0){P.lunge-=dt;P.vx=P.lx2*12.5;P.vy=P.ly2*12.5;if(Math.abs(P.lx2)>.2)P.f=P.lx2>0?1:-1;{const ram=!P.rammed&&hornUp()?part('horn').ram:0;if(snap((t.dmg*(t.twice?3:2)+ram)*stat('slam'),.45,P.hit)&&ram){P.rammed=1;if(part('horn').uses&&--P.horn<=0){SFX.crash();puff(P.x+P.f*.8,P.y+.3,10,1.2,'#d2b47c',.08);dress();tip('snap','Your horn snapped. It regrows at a nest.')}}}if(P.lunge<=0){P.lunge=0;P.after=0;P.rest=.4*stat('rest');P.vx*=.4;P.vy*=.4}}
   else{const k=1-Math.exp(-tr*dt*(hyp(input.x,input.y)>.1?1:part('fins').ride?.35:.55));{const w=1-.55*P.wind;P.vx=lerp(P.vx,input.x*sp*w,k);P.vy=lerp(P.vy,input.y*sp*.86*w,k)}if(Math.abs(input.x)>.12)P.f=input.x>0?1:-1}
   let cx=0,cy=0;for(const c of CURRENTS)if(P.x>c.x0&&P.x<c.x1&&P.y>c.y0&&P.y<c.y1){cx=c.fx;cy=c.fy;if(cy)tip('pit','That vent pushes you out. Fins that grip rock could hold on.',4)}
   if(grip)cx=cy=0;else if(part('fins').ride&&cx)cx*=1.7;P.x+=(P.vx+cx)*dt;P.y+=(P.vy+cy)*dt}
@@ -356,7 +365,7 @@ function heroDraw(dt){const v=hyp(P.vx,P.vy);P.sc=lerp(P.sc,SIZES[G.size].s,dt*3
 
 /* ---------- one step of the world ---------- */
 function step(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList.remove('on');
- if(G.mode==='play'){G.secs+=dt;if(freeze>0){freeze-=dt;dt*=.08}heroStep(dt);foes.forEach(e=>foeStep(e,dt));bossStep(dt);miniStep(dt);deepStep(dt);music(dt);
+ if(G.mode==='play'){G.secs+=dt;if(freeze>0){freeze-=dt;dt*=.08}heroStep(dt);foes.forEach(e=>foeStep(e,dt));bossStep(dt);miniStep(dt);deepStep(dt);dens.step(dt);pending(dt);music(dt);
   for(let i=items.length-1;i>=0;i--){const it=items[i];it.t+=dt;if(!it.still){it.vx*=1-1.5*dt;it.vy=Math.max(it.vy-2.2*dt,-1);it.x+=it.vx*dt;it.y=Math.max(it.y+it.vy*dt,floor(it.x)+.45);it.y=Math.min(it.y,TOP-.4)}if(!it.keep&&it.t>(it.k==='meat'?8:20)){world.remove(it.m);items.splice(i,1);puff(it.x,it.y,5,.5,'#7a8a5a',.05);continue}it.m.position.set(it.x,it.y+Math.sin(it.t*3)*.05,.1);it.m.rotation.y=it.k==='meat'?.55+.3*Math.sin(it.t*2):it.t*1.6;if(it.k==='meat'&&!it.keep){it.m.material.color.setScalar(it.t>5?.55:1);it.m.visible=it.t<6||Math.sin(it.t*18)>-.3}}}
  heroDraw(dt);
  for(const b of B)if(b.l>0){b.l-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=1-2*dt;b.vy+=(b.g*1.3-b.vy*2)*dt}
@@ -384,10 +393,10 @@ const nearPad=p=>hyp(p[0]-pad.offsetLeft-pad.offsetWidth/2,p[1]-pad.offsetTop-pa
 stage.addEventListener('pointerdown',e=>{if(G.mode!=='play'&&G.mode!=='map'||e.target.closest('button'))return;const p=at(e);if(sid===null&&nearPad(p)){sid=e.pointerId;stage.setPointerCapture(sid);aim(...p)}else if(p[0]>LW*.5){bid=e.pointerId;press()}});
 stage.addEventListener('pointermove',e=>{if(e.pointerId===sid)aim(...at(e))});let bid=null;
 const lift=e=>{if(e.pointerId===sid)home();else if(e.pointerId===bid)release()};stage.addEventListener('pointerup',lift);stage.addEventListener('pointercancel',lift);
-const press=()=>{if(G.mode==='map')return dive();if(input.down||G.mode!=='play')return;input.down=true;input.held=0;input.used=false;$('#bite').classList.add('on');startBite()},release=()=>{input.down=false;$('#bite').classList.remove('on')};
+const press=()=>{if(G.mode==='memory')return memSkip();if(G.mode==='map')return dive();if(input.down||G.mode!=='play')return;if(G.found.lily&&!P.chained&&(P.lunge>0||P.after<.4))P.again=1;input.down=true;input.held=0;input.used=false;$('#bite').classList.add('on');startBite()},release=()=>{input.down=false;$('#bite').classList.remove('on')};
 $('#bite').addEventListener('pointerdown',e=>{e.preventDefault();bid=e.pointerId;press()});stage.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('touchmove',e=>{if(!e.target.closest?.('button'))e.preventDefault()},{passive:false});
 const keys={};const keyMove=()=>{const x=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),y=(keys.ArrowUp||keys.w?1:0)-(keys.ArrowDown||keys.s?1:0),l=hyp(x,y)||1;input.x=x/l;input.y=y/l;lit()};
-addEventListener('keydown',e=>{if(e.repeat)return;keys[e.key]=1;if(e.key===' '||e.key==='j'){if(G.mode==='play'||G.mode==='map'){e.preventDefault();press()}}else if(e.key==='e'){G.mode==='menu'?shut():openMenu()}else if(e.key==='Escape'||e.key==='p'){G.mode==='menu'?shut():G.mode==='pause'?go():hold()}else keyMove()});addEventListener('keyup',e=>{keys[e.key]=0;if(e.key===' '||e.key==='j')release();else keyMove()});
+addEventListener('keydown',e=>{if(e.repeat)return;keys[e.key]=1;if(e.key===' '||e.key==='j'){if(G.mode==='play'||G.mode==='map'||G.mode==='memory'){e.preventDefault();press()}}else if(e.key==='e'){G.mode==='menu'?shut():openMenu()}else if(e.key==='Escape'||e.key==='p'){G.mode==='menu'?shut():G.mode==='pause'?go():hold()}else keyMove()});addEventListener('keyup',e=>{keys[e.key]=0;if(e.key===' '||e.key==='j')release();else keyMove()});
 
 /* ---------- evolution tree ---------- */
 const sel={slot:'teeth',i:1};const cost=p=>`${p.meat} meat${p.marrow?' + 1 Marrow':''}`;
@@ -407,7 +416,7 @@ let from='play';const awake=()=>G.mode==='play'&&!P.dead||G.mode==='map'&&!(M.in
 function openMenu(){if(!awake())return;from=G.mode;G.mode='menu';release();home();$('#menu').hidden=false;$('#hud').hidden=true;model.age(G.size);const n=nodes.find(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));if(n){sel.slot=n.k;sel.i=n.i}else{if(!G.cry[sel.slot])sel.slot=Object.keys(PARTS).find(k=>G.cry[k])||sel.slot;sel.i=suggest(sel.slot)}for(const s in PARTS)model.wear(s,look(s,s===sel.slot?sel.i:G.worn[s]),true);drawMenu()}
 function shut(){G.mode=from;$('#menu').hidden=true;$('#hud').hidden=false;dress();if(from==='map')suit()}
 function pick(slot,i){if(slot!==sel.slot)model.wear(sel.slot,look(sel.slot,G.worn[sel.slot]));sel.slot=slot;sel.i=i;model.wear(slot,look(slot,i));drawMenu()}
-function drawMenu(){const k=sel.slot,L=PARTS[k].list;if(shown!==k)branch(k);$('#mm').textContent=`${G.meat} meat, ${G.marrow} Marrow`;
+function drawMenu(){const k=sel.slot,L=PARTS[k].list;{const f=$('#form');f.hidden=!Object.values(FORMS).some(q=>G.found[q.from]);f.textContent=`Form: ${G.form?FORMS[G.form].name:G.size>1?'Ember':'Tad'}`}if(shown!==k)branch(k);$('#mm').textContent=`${G.meat} meat, ${G.marrow} Marrow`;
  for(const s in PARTS){const t=$('#t-'+s);t.setAttribute('aria-pressed',s===k);t.className=nodes.some(n=>n.k===s&&!G.own[s][n.i]&&!block(s,n.i))?'can':G.cry[s]?'':'off';t.lastChild.textContent=G.cry[s]?PARTS[s].list[G.worn[s]].name:'Dormant'}
  $('#cols').innerHTML=heads.map(c=>`<b class="${c<0||G.size>=Math.min(c,2)?'on':''}">${HEAD[c+1]()}</b>`).join('');
  L.forEach((p,i)=>{const own=G.own[k][i],on=G.worn[k]===i,b=own?'':block(k,i),shut=!own&&(!G.cry[k]||G.size<p.tier||p.req&&!G.own[k][p.req]),n=$('#n-'+i);n.className=[p.marrow?'rare':'',own?'own':shut?'shut':b?'':'can',on?'worn':'',sel.i===i?'see':''].join(' ');n.lastChild.textContent=on?'Wearing':own?'Owned':p.meat+' meat';if(i)$('#w-'+i).setAttribute('class',own?'own':shut?'':'can')});
@@ -420,25 +429,35 @@ $('#trade').onclick=()=>{if(G.marrow){G.marrow--;G.meat+=25;SFX.eat();drawMenu()
 // corner buttons act the moment a finger lands, so a slide or a second thumb on the pad cannot cancel them
 let tapped=0;const tap=(id,fn)=>{const el=$(id);el.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();e.stopPropagation();tapped=performance.now();fn()});el.addEventListener('click',e=>{if(!e.detail)fn()})};
 addEventListener('click',e=>{if(e.detail&&performance.now()-tapped<400){e.stopPropagation();e.preventDefault()}},true);
+$('#form').onclick=()=>{const all=['',...Object.keys(FORMS).filter(k=>G.found[FORMS[k].from])];G.form=all[(all.indexOf(G.form)+1)%all.length];const h=P.hp/Math.max(1,maxHp());dress(true);P.hp=clamp(P.hp,1,maxHp());for(const s in PARTS)model.wear(s,look(s,s===sel.slot?sel.i:G.worn[s]),true);SFX.grow();save();drawMenu()};
 tap('#x',()=>shut());tap('#me',()=>openMenu());
-const hold=()=>{if(!awake()&&!P.dead)return;from=G.mode;G.mode='pause';release();home();$('#stop').hidden=false;$('#leave').hidden=from!=='play'},go=()=>{G.mode=from;$('#stop').hidden=true};tap('#pause',()=>hold());$('#resume').onclick=go;$('#leave').onclick=()=>{$('#stop').hidden=true;leave()};$('#mute').onclick=()=>{mute=!mute;$('#mute').textContent='Sound: '+(mute?'off':'on')};
+const hold=()=>{if(!awake()&&!(P.dead&&G.mode==='play'))return;$('#mem').hidden=!dens.count();$('#mem').textContent=`Memories: ${dens.count()} of 6`;from=G.mode;G.mode='pause';release();home();$('#stop').hidden=false;$('#leave').hidden=from!=='play'},go=()=>{G.mode=from;$('#stop').hidden=true};tap('#pause',()=>hold());$('#resume').onclick=go;$('#mem').onclick=()=>{$('#stop').hidden=true;const w=from;remember(Array.from({length:dens.count()},(_,i)=>i),()=>{from=w;G.mode='pause';$('#stop').hidden=false})};$('#leave').onclick=()=>{$('#stop').hidden=true;leave()};$('#mute').onclick=()=>{mute=!mute;$('#mute').textContent='Sound: '+(mute?'off':'on')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hold()});
 const startAudio=()=>{try{AC??=new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch{}};
 const play=d=>{startAudio();begin(d);$('#title').hidden=$('#win').hidden=true;$('#hud').hidden=false};
-function win(){G.mode='win';G.beat=1;save();home();$('#hud').hidden=true;$('#win').hidden=false;const m=Math.floor(G.secs/60),s=Math.floor(G.secs%60);$('#tally').textContent=`${m} min ${s} s, ${G.kills} kills, ${G.eaten} meat eaten, ${taken()} of 6 crystals, ${Object.keys(G.best).length} of 9 rivals`;$('#next').hidden=true;
+function win(){$('#fate').textContent=dens.count()===6?'You remember what the ring was for, and who stayed behind to watch. What you become next is yours to choose.':dens.count()?`Six lights in a perfect ring, and the largest in the middle. You have seen ${dens.count()} of 6 memories. The rest is still down there.`:'Six lights in a perfect ring, and the largest in the middle. Whoever dropped them wanted this. The answer is still down there.';G.mode='win';G.beat=1;save();home();$('#hud').hidden=true;$('#win').hidden=false;const m=Math.floor(G.secs/60),s=Math.floor(G.secs%60);$('#tally').textContent=`${m} min ${s} s, ${G.kills} kills, ${G.eaten} meat eaten, ${taken()} of 6 crystals, ${Object.keys(G.best).length} of 9 rivals`;$('#next').hidden=true;
  const list=Object.keys(PARTS).flatMap(k=>G.own[k].map((o,i)=>o&&i?[k,i]:0).filter(Boolean));$('#legs').innerHTML=list.length?list.map(([k,i])=>`<button id="leg-${k}-${i}">${PARTS[k].list[i].name}</button>`).join(''):'<span>You won with no upgrades. That is its own mark.</span>';if(!list.length)$('#next').hidden=false;
  list.forEach(([k,i])=>$(`#leg-${k}-${i}`).onclick=e=>{document.querySelectorAll('#legs button').forEach(b=>b.setAttribute('aria-pressed',b===e.target));$('#next').hidden=false;SFX.marrow();try{localStorage.setItem('marrow-legacy-1',k+':'+i)}catch{}})}
 $('#again').onclick=()=>{$('#win').hidden=true;$('#hud').hidden=false;clearItems(()=>1);toMap()};$('#start').onclick=()=>play(load());$('#fresh').onclick=()=>play();
 
+/* ---------- memories: what the visitors' wreckage shows, always in the same order ---------- */
+const mem=makeMemories({Layer,noise,hash,bay,hex,clamp,lerp,smooth}),R2={list:[],t:0,then:null};
+function remember(list,then){Object.assign(R2,{list:[...list],t:0,then});release();home();G.mode='memory';stage.classList.add('cine');mem.sound(R2.list[0],tone)}
+function memNext(){R2.list.shift();R2.t=0;if(R2.list.length){mem.sound(R2.list[0],tone);return}stage.classList.remove('cine');G.mode='play';R2.then()}
+const memSkip=()=>{if(R2.t>1.2)R2.t=Math.max(R2.t,mem.long(R2.list[0])-.7)};
+const memStep=dt=>{R2.t+=dt;if(R2.t>=mem.long(R2.list[0]))memNext()};
+function found(id){save();R2.pend={id,n:dens.count()-1,t:.65}}
+// a beat after the bite, so the flash is seen first. waits if the player has gone to the menu or the map
+function pending(dt){const p=R2.pend;if(!p||P.dead||(p.t-=dt)>0)return;R2.pend=null;remember([p.n],()=>{P.inv=2;P.hp=maxHp();say(PRIZE[p.id],7)})}
 /* ---------- the sea map ---------- */
 const M={x:0,y:0,f:1,yaw:0,p:0,cx:0,cy:0,intro:0,near:null,hit:-1};let chart=null;
 const taken=()=>AREAS.filter(a=>a.slot&&G.cry[a.slot]).length,open=a=>a.boss?taken()>=NEED:a===AREAS[0]||!!G.cry[AREAS[0].slot];
-const suit=()=>{model.age(G.size);for(const s in PARTS)model.wear(s,look(s,G.worn[s]),true)};
+const suit=()=>{model.form(G.form);model.age(G.size);for(const s in PARTS)model.wear(s,look(s,G.worn[s]),true)};
 function toMap(intro){chart??=seaMap({Layer,noise,hash,bay,boulder,C:Object.fromEntries(Object.entries(RAMP).map(([k,v])=>[k,v.map(hex)])),hex});release();home();const a=AREAS[G.at]||AREAS[0];Object.assign(M,{x:a.mx+(intro?-46:0),y:a.my+(intro?34:24),f:1,p:0,near:null,intro:intro?.001:0,hit:-1});M.cx=intro?MAP.x:M.x;M.cy=intro?MAP.y:M.y;P.atNest=0;P.dead=0;P.latch=null;boss.on=mini.on=deep.on=giants.sky.on=giants.shell.on=false;giants.shell.st='none';pass=null;$('#veil').style.opacity=0;G.mode='map';stage.classList.add('map');stage.classList.toggle('intro',!!intro);suit();save();if(!intro)mapTalk()}
 function mapTalk(){const n=taken();if(G.beat)tip('m9','The reef is yours. The lights were never an accident.',5);else if(n===1)tip('m1','The other lights are still out there. Swim to one and dive.',5);else if(n===3)tip('m3','The lights are evenly spaced. Rocks do not fall like that.',5.5);else if(n===4)tip('m4','The centre is stirring. The crater is open.',5);else if(n===6)tip('m6','A perfect ring, with something waiting in the middle.',5)}
 function leave(){G.at=AREAS.indexOf(A);G.nest=0;P.hp=maxHp();clearItems(()=>1);sayT=0;$('#say').classList.remove('on');toMap()}
 // the diving card covers the time it takes to paint the new area
-const ready=a=>{clearItems(()=>1);foes.forEach(e=>{e.again=0;reset(e)});siteHp=3;watcher=null;secrets();G.nest=0;G.at=AREAS.indexOf(a);placeMini();respawn();P.atNest=0;P.x=NESTS[0];stage.classList.remove('map','intro');G.mode='play';save();if(a===AREAS[0])tip('go','Use the pad to swim. Tap Bite to snap up prey.',5);else tip('edge','Swim off either end of an area to return to the map.',4.5)};
+const ready=a=>{clearItems(()=>1);foes.forEach(e=>{e.again=0;reset(e)});siteHp=3;watcher=null;secrets();G.nest=0;G.at=AREAS.indexOf(a);placeMini();dens.place();respawn();P.atNest=0;P.x=NESTS[0];stage.classList.remove('map','intro');G.mode='play';save();if(a===AREAS[0])tip('go','Use the pad to swim. Tap Bite to snap up prey.',5);else tip('edge','Swim off either end of an area to return to the map.',4.5)};
 const whole=()=>chunks.length===NCH&&NCH>0;
 function enter(a,now){G.mode='load';release();home();if(A!==a)settle(a);if(now){for(let i=0;i<NCH;i++)if(!chunks[i])paintChunk(i);ready(a);return}
  $('#dn').textContent=a.name;$('#dl').textContent=a.line;$('#dive').hidden=false;$('#hud').hidden=true;const t0=performance.now();
@@ -452,7 +471,7 @@ function mapStep(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList
  M.near=M.intro>0?null:AREAS.find(a=>hyp(a.mx-M.x,a.my-M.y)<(a.boss?44:38))||null;
  const k=1-Math.exp(-dt*4),fx=M.intro>0?MAP.x:M.x,fy=M.intro>0?MAP.y:M.y;M.cx=lerp(M.cx,MAP.w<W?MAP.w/2:clamp(fx,vw,MAP.w-vw),k);M.cy=lerp(M.cy,MAP.h<H?MAP.h/2:clamp(fy,vh,MAP.h-vh),k);
  M.yaw=lerp(M.yaw,M.f>0?-.32:PI+.32,1-Math.exp(-dt*10));beatT+=dt;if(beatT>1/15){beat.value=time.value;model.update(beatT,{speed:3+hyp(input.x,input.y)*8});beatT=0}
- const a=M.near,c=$('#place');c.classList.toggle('on',!!a);if(a){txt('#place b',a.name);txt('#place small',!open(a)?a.boss?`Sealed. ${taken()} of ${NEED} crystals`:'Out of reach for now':a.boss?G.beat?'Beaten':a.line:G.cry[a.slot]?G.best[a.id]&&(!a.giant||G.best[a.giant])?`${WORD[a.slot]} crystal taken`:a.giant&&G.best[a.id]?`${WORD[a.slot]} crystal taken. Something is still in there`:`${WORD[a.slot]} crystal taken. ${RIVALS[a.id].name} still rules here`:a.line)}txt('#bite',a?'Dive':'Swim');$('#bite').classList.toggle('idle',!a||!open(a))}
+ const a=M.near,c=$('#place');c.classList.toggle('on',!!a);if(a){txt('#place b',a.name);txt('#place small',!open(a)?a.boss?`Sealed. ${taken()} of ${NEED} crystals`:'Out of reach for now':a.boss?G.beat?'Beaten':a.line:G.cry[a.slot]?G.best[a.id]&&(!a.giant||G.best[a.giant])?`${WORD[a.slot]} crystal taken`:a.giant&&G.best[a.id]?`${WORD[a.slot]} crystal taken. Something is still in there`:`${WORD[a.slot]} crystal taken. ${RIVALS[a.id].name} still rules here`:a.line)}if(a&&a.slot&&G.cry[a.slot])txt('#place small',c.lastChild.textContent.replace(/\. (Secret found|Something still hidden)$/,'')+(G.found[a.id]?'. Secret found':'. Something still hidden'));txt('#bite',a?'Dive':'Swim');$('#bite').classList.toggle('idle',!a||!open(a))}
 function drawMap(){const g=cx,t=time.value,ox=Math.round(M.cx-W/2),oy=Math.round(M.cy-H/2);g.fillStyle='#050a10';g.fillRect(0,0,W,H);g.drawImage(chart,-ox,-oy);
  // light moving over the water
  for(let i=0;i<46;i++){const x=(hash(i,3)*MAP.w+t*(4+hash(i,5)*5))%MAP.w-ox,y=hash(i,4)*MAP.h-oy,w=4+hash(i,6)*12*(.5+.5*Math.sin(t+i));if(x>-20&&x<W&&y>0&&y<H){g.fillStyle=i%3?'#1b3a38':'#2c5048';g.fillRect(x|0,y|0,w|0,1)}}
@@ -473,11 +492,11 @@ const bar=(s,v)=>{const q='scaleX('+clamp(v).toFixed(3)+')',el=$(s);if(el.style.
 function hud(){txt('#hp',`HP: ${Math.max(0,Math.ceil(P.hp))}/${maxHp()}`);$('#hp').classList.toggle('low',P.hp<maxHp()*.3);txt('#nm',G.meat);txt('#nw',G.marrow);if(G.mode==='play')txt('#bite','Bite');{const b=mini.on?mini:deep.on&&!['hush','shade'].includes(deep.st)?deep:giants.shown()||(boss.on?boss:null);$('#boss').hidden=!b||G.mode==='map';if(b){txt('#boss .big',b===mini?mini.d.name:b===deep?GLOAM.name:b.id?giants.label(b)||GIANTS[b.id]:'Old Ironjaw');bar('#boss i',b.hp/b.max)}}const can=nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i));$('#me').classList.toggle('go',can)}
 
 /* ---------- run ---------- */
-const draw=()=>G.mode==='menu'?drawLab():G.mode==='map'||G.mode==='load'?drawMap():drawWorld();
+const draw=()=>G.mode==='memory'?mem.draw(cx,W,H,R2.list[0],R2.t,calm):G.mode==='menu'?drawLab():G.mode==='map'||G.mode==='load'?drawMap():drawWorld();
 fresh();settle(A);dress(true);P.x=9;P.y=2.6;view.x=6;const had=load();$('#load').textContent='Seven lights fell into an old sea. You are a small fish, and you are hungry.';$('#start').hidden=false;$('#start').textContent=had?'Continue':'Start';$('#fresh').hidden=!had;
 for(let i=0;i<6;i++)step(.03);
 $('#start').hidden=$('#fresh').hidden=true;const blurb=$('#load').textContent;$('#load').textContent='Loading the reef: 0%';
-let last=0;const frame=n=>{const dt=Math.min(.04,(n-last)/1000);last=n;if(G.mode==='pause'||G.mode==='win'||G.mode==='load')return;G.mode==='menu'?labStep(dt):G.mode==='map'?mapStep(dt):step(dt);if(G.mode==='play'||G.mode==='map')hud();draw()};
+let last=0;const frame=n=>{const dt=Math.min(.04,(n-last)/1000);last=n;if(G.mode==='pause'||G.mode==='win'||G.mode==='load')return;G.mode==='menu'?labStep(dt):G.mode==='map'?mapStep(dt):G.mode==='memory'?memStep(dt):step(dt);if(G.mode==='play'||G.mode==='map')hud();draw()};
 const build=i=>{if(i<NCH){paintChunk(i);$('#load').textContent=`Loading the reef: ${Math.round((i+1)/NCH*100)}%`;draw();setTimeout(build,0,i+1);return}$('#load').textContent=blurb;$('#start').hidden=false;$('#fresh').hidden=!had;window.marrow.ready=true;if(!window.marrow.held)gl.setAnimationLoop(frame)};
-window.marrow={world,school:()=>school,kill,weeds,newSchool,G,P,boss,mini,deep,giants,gem,foes,items,cols,input,view,step,hud,draw,labStep,AREAS,M,mapStep,enter:id=>enter(AREAS.find(a=>a.id===id),true),area:()=>A,leave,dive,toMap,open,win,openMenu,shut,buy,pick,press,release,play,dims:()=>[W,H,S],held:false,stop:()=>{window.marrow.held=true;gl.setAnimationLoop(null)},floor,roof,strikeBoss,ARENA};
+window.marrow={world,school:()=>school,kill,weeds,newSchool,G,P,boss,mini,deep,giants,gem,dens,mem,remember,memStep,R2,foes,items,cols,input,view,step,hud,draw,labStep,AREAS,M,mapStep,enter:id=>enter(AREAS.find(a=>a.id===id),true),area:()=>A,leave,dive,toMap,open,win,openMenu,shut,buy,pick,press,release,play,dims:()=>[W,H,S],held:false,stop:()=>{window.marrow.held=true;gl.setAnimationLoop(null)},floor,roof,strikeBoss,ARENA};
 build(0);

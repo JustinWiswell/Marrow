@@ -16,7 +16,7 @@ window.bot=secs=>{const dt=1/30;for(let k=0;k<secs*30;k++){if(G.mode==='win'||G.
    if(flee&&flee.t<.75){const dx=P.x-flee.h.x,dy=P.y-flee.h.y,l=Math.hypot(dx,dy)||1,sg=(-dy*(s.cx-P.x)+dx*(s.cy-P.y))>0?1:-1;tx=P.x-dy/l*4*sg;ty=P.y+dx/l*4*sg}else if(best){[tx,ty]=best;want=bd<1.5}else{tx=s.cx;ty=s.cy}}
  else if(deep.on&&deep.st!=='dying'){const s=deep.st,safe=A.zone[0]+3;if(s==='tired'){tx=deep.lx-.9;ty=deep.ly-.1;want=Math.hypot(P.x-deep.lx,P.y-deep.ly)<1.9;if(deep.t<.5)tx=safe}else{tx=s==='loom'?safe+3:safe;ty=s==='inhale'?m.floor(P.x)+.5:3}}
  else if(mini.on&&mini.st!=='dying'){const s=mini.st,tired=s==='rest',under=mini.d.armour?1.1:0,far=Math.hypot(P.x-mini.x,P.y-mini.y);
-   if(tired){tx=mini.x+(P.x>mini.x?.9:-.9);ty=mini.y-under*.6;want=far<2.1&&(mini.x-P.x)*P.f>0}
+   if(tired){tx=(mini.x-P.x)*P.f>0?mini.x+(P.x>mini.x?.9:-.9):mini.x;ty=mini.y-under*.6;want=far<2.1&&(mini.x-P.x)*P.f>0}
    else if(s==='rush'||s==='wind'&&mini.t<.3){tx=P.x+(P.x>mini.x?1:-1)*.6;ty=P.y>=mini.y?P.y+3:P.y-3;if(ty>6.4&&P.y>5.6)ty=P.y-3;if(P.y<1.4)ty=P.y+3}
    else{tx=mini.x+(P.x>mini.x?6:-6);ty=3;if(tx<A.lair[0]+1.5||tx>A.lair[1]-1.5)tx=P.x}}
  else{let b=null,bd=4;for(const e of foes)if(!e.dead&&e.k!=='hunter'&&e.k!=='jelly'&&e.x>P.x-3){const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;b=e}}
