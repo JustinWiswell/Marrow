@@ -1,8 +1,9 @@
 // The two giants you are already inside before you meet them. Pall is the sky over Jelly Drift. Vault is the last cave in the Shell Caverns.
 // (The third, Gloam the angler, fights in game.js and is painted in gloam.js.)
 import {CRY,GLOW} from './sites.js';
+import {makeStilts} from './stilts.js';
 const PI=Math.PI,lerp=(a,b,k)=>a+(b-a)*k,clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),hyp=Math.hypot,smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a));return k*k*(3-2*k)};
-export const GIANTS={deep:'Gloam',sky:'Pall',shell:'Vault'};
+export const GIANTS={deep:'Gloam',sky:'Pall',shell:'Vault',stilt:'Stilts'};
 // e: the game's own tools (see the call in game.js)
 export function makeGiants(e){const{P,G,U,SFX,tone,puff,hurt,say,tip,drop,dropGem,save,part,floor,rnd,hash,noise,bay,Layer,hex,taken,time,calm,sx,syy,view,input}=e;
  const reward=(x,y,n=3)=>{for(let i=0;i<n;i++)drop('meat',x+(i-1)*.9,y,14,{keep:1});drop('marrow',x,y+.6,1,{keep:1})};
@@ -121,13 +122,13 @@ export function makeGiants(e){const{P,G,U,SFX,tone,puff,hurt,say,tip,drop,dropGe
   // you, in there, by the light you followed
   g.drawImage(GLOW[0],Math.round(gx-100),Math.round(gy-100));g.fillStyle='#e8fcff';g.fillRect(gx-1|0,gy-4|0,3,8);g.fillStyle='#39c4e8';g.fillRect(gx-3|0,gy-1|0,7,4);const fx=Math.round(gx-17+Math.sin(t*2)*1.5),fy=Math.round(gy+Math.sin(t*3)*1.2);g.fillStyle='#04060a';g.fillRect(fx-3,fy-1,6,3);g.fillRect(fx-5,fy-2,2,5);
   const dark=Math.max(1-k*9,(k-.94)*17);if(dark>0){g.fillStyle=`rgba(4,5,8,${clamp(dark).toFixed(2)})`;g.fillRect(0,0,W,H)}}
- const all={sky,shell};
+ const stilts=makeStilts(e),stilt=stilts.s,all={sky,shell,stilt};
  const NUM=['','one arm','two arms','three arms'];
- return{sky,shell,all,label:b=>b===shell&&left().length?`Vault: ${NUM[left().length]} left`:b===shell?'Vault':null,strandX,tip0,ceil,armPt,knotAt,inShell,paintShell,drawSky,drawShell,drawOutside,
-  place(){const kind=e.A.giant;for(const k in all)all[k].live=kind===k&&!G.best[k];e.cine(false);resetSky();resetShell()},
-  reset(){e.cine(false);resetSky();resetShell()},
-  step(dt){skyStep(dt);shellStep(dt)},
-  bite:(mx,my,reach,n)=>skyBite(mx,my,reach,n)||shellBite(mx,my,reach,n),
-  on:()=>sky.on||shell.on,inside:()=>inShell(view.x),shown:()=>sky.on&&!['still','unfold'].includes(sky.st)?sky:shell.on&&!['shut','outside'].includes(shell.st)?shell:null,view:skyView,
+ return{sky,shell,stilt,stilts,all,label:b=>b===shell&&left().length?`Vault: ${NUM[left().length]} left`:b===shell?'Vault':null,strandX,tip0,ceil,armPt,knotAt,inShell,paintShell,drawSky,drawShell,drawOutside,
+  place(){const kind=e.A.giant;for(const k in all)all[k].live=kind===k&&!G.best[k];e.cine(false);resetSky();resetShell();stilts.reset()},
+  reset(){e.cine(false);resetSky();resetShell();stilts.reset()},
+  step(dt){skyStep(dt);shellStep(dt);stilts.step(dt)},
+  bite:(mx,my,reach,n)=>skyBite(mx,my,reach,n)||shellBite(mx,my,reach,n)||stilts.bite(mx,my,reach,n),
+  on:()=>sky.on||shell.on||stilt.on,inside:()=>inShell(view.x),shown:()=>sky.on&&!['still','unfold'].includes(sky.st)?sky:shell.on&&!['shut','outside'].includes(shell.st)?shell:stilts.shown()?stilt:null,view:()=>stilts.camera()||skyView(),
   // how high a fish can swim here
   lid:x=>sky.on&&sky.st!=='still'?(Math.abs(x-sky.x)<R*.97?ceil(x)-.1:sky.yr+1):7}}

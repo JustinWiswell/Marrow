@@ -56,4 +56,4 @@ export function makeGloam(e){const{noise,hash,bay,time,sx,syy}=e,{Clay,shade}=ma
  // after the fish are drawn: they lose the light too, but never enough to lose sight of them
  const over=(g,d)=>dark(g,e.W,e.H,d.dark*.4,sx(d.lx),syy(d.ly),d.r*e.U*1.5);
  const shape=(w,h,k)=>{build();const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),X=w*.42,Y=h*.56;g.fillStyle='#07090f';for(const C of[skull,jaw])for(let y=0;y<C.h;y++){let a=-1;for(let x=0;x<=C.w;x++){const on=x<C.w&&C.m[y*C.w+x];if(on&&a<0)a=x;else if(!on&&a>=0){g.fillRect(Math.round(X+(a-C.ox)*k),Math.round(Y+(y-C.oy)*k),Math.ceil((x-a)*k),Math.ceil(k));a=-1}}}return c};
- return{draw,over,shape,build}}
+ return{draw,over,shape,build,dark}}
