@@ -1,11 +1,28 @@
 // Everything the visitors left behind, drawn in straight lines and cold light so it never looks grown: crystals, wreckage, the watcher, and the sea map.
 import {AREAS,MAP} from './areas.js';
 const cnv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]},clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
-const LIT=['#0b2c3a','#17708c','#39c4e8','#a8f2ff','#ffffff'],DIM=['#0c1216','#1f2c32','#35454c','#52666d','#7c9096'];
-// one faceted shard: a bright face, a dark face, a hard ridge
-const shard=(g,x,y,h,w,lean,P)=>{for(let i=0;i<h;i++){const t=i/h,q=Math.max(0,Math.round(w*(t>.68?(1-t)/.32:.8+.2*t/.68))),X=Math.round(x+lean*i),Y=y-i;g.fillStyle='#05080c';g.fillRect(X-q-1,Y,q*2+3,1);g.fillStyle=P[2];g.fillRect(X-q,Y,q+1,1);g.fillStyle=P[1];g.fillRect(X+1,Y,q,1);g.fillStyle=P[3];g.fillRect(X-q,Y,Math.max(1,q>>1),1);g.fillStyle=t>.68?P[4]:P[3];g.fillRect(X,Y,1,1);if((i+(x|0))%17===5&&q>2){g.fillStyle=P[0];g.fillRect(X+1,Y,q,1)}}};
-const cluster=(P,k)=>{const[c,g]=cnv(Math.round(96*k),Math.round(84*k)),x=48*k,y=83*k;for(const[d,h,w,l]of[[-19,34,5,-.34],[20,30,5,.38],[-9,54,7,-.13],[11,46,6,.17],[0,72,9,.02],[-27,17,3,-.55],[28,15,3,.6]])shard(g,x+d*k,y,Math.round(h*k),w*k,l,P);return c};
-export const CRY={lit:cluster(LIT,1),dim:cluster(DIM,1),bigLit:cluster(LIT,1.9),bigDim:cluster(DIM,1.9)};
+// Crystals. Each is one heavy block with smaller chunks broken off around it, cut differently every time: the seed belongs to the save, the number to the area.
+const B4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],bay4=(x,y)=>(B4[(y&3)*4+(x&3)]+.5)/16-.5,roll=n=>()=>{n=(n+0x6D2B79F5)|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},mix=(a,b,k)=>a+(b-a)*k;
+const CUT={lit:['#062230','#0d4256','#17708c','#2aa3c6','#4fcdeb','#8fe8f8','#ccf8ff','#ffffff'],dim:['#0a1014','#182328','#29373d','#3d4e55','#54676f','#6f838b','#90a3aa','#b4c4c9']};
+// one six-sided block. u runs across it and v up its length. three faces show, each meeting the point at its own height
+const block=(put,r,{x,y,h,w,lean,flat})=>{const s=Math.sin(lean),c=Math.cos(lean),e=[-1,-.5+r()*.45,.12+r()*.5,1].map(q=>q*w),sh=e.map(()=>h*(.56+r()*.26)),ax=(r()-.5)*w*.9,m=(r()-.5)*.9,top=h*.8,crack=Array.from({length:2+Math.floor(r()*3)},()=>[h*(.12+r()*.6),(r()-.5)*1.6,r()]),seam=r()*9,R=Math.ceil(h+w*2);
+ for(let py=-R;py<=R*.4;py++)for(let px=-R;px<=R;px++){const v=px*s-py*c,u0=px*c+py*s;if(v<-w*.5||v>h+w)continue;const tp=.84+.16*clamp(v/(h*.5)),u=u0/tp;let f=-1,tip=0,edge=9;
+  if(flat){const lid=top+u*m,k=w*.45*Math.min(1,Math.max(0,1-Math.abs(u-w*.12)/w)*1.7);if(Math.abs(u)>w+1.4||v>lid+k+1.4)continue;if(Math.abs(u)>w||v>lid+k){put(x+px,y+py,-1);continue}if(v>lid-k*.2){f=0;tip=2}else{f=u<e[1]?0:u<e[2]?1:2;edge=Math.min(Math.abs(u-e[1]),Math.abs(u-e[2]))}}
+  else{const X=e.map((q,i)=>{const t=clamp((v-sh[i])/(h-sh[i]));return mix(q,ax,t)});if(u<X[0]-1.4||u>X[3]+1.4||v>h+1.4)continue;if(u<X[0]||u>X[3]||v>h){put(x+px,y+py,-1);continue}f=u<X[1]?0:u<X[2]?1:2;edge=Math.min(Math.abs(u-X[1]),Math.abs(u-X[2]));const a=[X[0],X[1],X[2]][f],b=[X[1],X[2],X[3]][f],q=(u-a)/(b-a||1);tip=v>mix(sh[f],sh[f+1],q)?1:0}
+  // faces catch the light in turn. it is brightest inside and near the point, and dies away into the rock
+  let l=tip===2?6.1:[4.5,3.1,1.7][f]+(tip?[1.3,1.9,1.1][f]:0);l+=mix(-1.5,.7,clamp(v/(h*.75)))+.55*Math.sin(v*.16+seam+f*2)+(Math.sin(u*2.1+seam*3+f)*Math.sin(v*.05+u)>.55?.55:0);
+  if(edge<.75)l+=1.5;for(const[q,k,z]of crack){const d=v-q-u*k;if(Math.abs(d)<.65&&(f!==(z>.5?0:2)))l+=z>.5?1.7:-1.3;else if(d>0&&d<3&&z>.5)l+=.5}
+  put(x+px,y+py,l)}};
+const carve=(n,k)=>{const make=P=>{const r=roll(n),W=Math.round(124*k),H=Math.round(84*k),[c,g]=cnv(W,H),im=g.createImageData(W,H),d=im.data,Q=P.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),put=(x,y,l)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return;const q=l<0&&l===-1?[5,8,12]:Q[Math.floor(clamp(l+bay4(x,y)*.9,0,7.99))],i=(y*W+x)*4;d[i]=q[0];d[i+1]=q[1];d[i+2]=q[2];d[i+3]=255};
+  const cx=W/2,y=H-1,side=r()<.5?-1:1,main={x:cx+(r()-.5)*8*k,y,h:(60+r()*13)*k,w:(13+r()*5.5)*k,lean:side*(.02+r()*.2),flat:false},list=[];
+  // chunks lean out from the block, and more of them gather on one side than the other
+  const N=3+Math.floor(r()*3);for(let i=0;i<N;i++){const o=(i%3===2?-side:side)*(i===1&&r()<.5?-1:1),q=(10+r()*22);list.push({x:cx+o*q*k,y,h:(46-q*.75+r()*12)*k,w:(6+r()*5.5)*k,lean:o*(.18+q*.014+r()*.22),flat:r()<.35,back:r()<.5})}
+  for(const b of list.filter(b=>b.back))block(put,r,b);block(put,r,main);for(const b of list.filter(b=>!b.back))block(put,r,{...b,h:b.h*.8});
+  for(let i=0,M=3+Math.floor(r()*4);i<M;i++){const o=r()<.5?-1:1;block(put,r,{x:cx+o*(6+r()*36)*k,y,h:(8+r()*11)*k,w:(3.5+r()*3.5)*k,lean:o*r()*.8,flat:r()<.5})}
+  g.putImageData(im,0,0);return c};return{lit:make(CUT.lit),dim:make(CUT.dim)}};
+let cut={},seed=1,now=0;const at=i=>cut[i]??=carve(seed*131+i*977+7,1),atBig=()=>cut.big??=carve(seed*131+5557,1.9);
+// use(i): which area's crystal to draw from here on. plant(n): a new save, so new crystals
+export const CRY={use(i){now=i},plant(n){if(n!==seed){seed=n;cut={}}},get lit(){return at(now).lit},get dim(){return at(now).dim},get bigLit(){return atBig().lit},get bigDim(){return atBig().dim}};
 export const GLOW=[.75,.9,1.05].map(k=>{const[c,g]=cnv(200,200);for(let y=0;y<200;y++)for(let x=0;x<200;x++){const d=Math.hypot(x-100,y-100)/(92*k),b=((x&1)*2+(y&1)*3+((x>>1)&1)+((y>>1)&1)*.5)%4/4;if(1-d>.12+b*.95){g.fillStyle=d<.3?'#2c8ea6':'#165468';g.fillRect(x,y,1,1)}}return c});
 // wreckage: hull ribs, a tilted plate with lit seams, a broken ring. n picks the arrangement
 export const wreck=n=>{const[c,g]=cnv(230,120),M=['#0b0d14','#20242f','#363c4c','#565f74','#828ca2'];

@@ -94,7 +94,7 @@ const bare=g=>{g.traverse(o=>{if(o.isMesh&&o.material.side===T.BackSide)o.visibl
 /* ---------- one frame of the reef, back to front ---------- */
 const cv=$('#c'),cx=cv.getContext('2d');let cL=0,cT=0;const grid=v=>Math.round(v*U)/U,sx=x=>Math.round(x*U)-cL,syy=y=>Math.round(-y*U)-cT;
 function eggs(g,n,on){const c=sx(n),b=bed(n*U)-cT,t=time.value,glow=on?.5+.5*Math.sin(t*3):0;for(let i=0;i<5;i++){const x=c+(i-2)*12,y=b-7-(i%2)*4;for(const[r,h,k]of[[6,8,'#1c120c'],[5,7,on?(glow>.5?'#f0a040':'#c4803a'):'#987347'],[3,5,on?'#ffd890':'#c4a06a']]){g.fillStyle=k;for(let j=-h;j<=h;j++){const w=Math.round(r*Math.sqrt(1-(j/h)**2));g.fillRect(x-w-(r===3?1:0),y+j-(r===3?1:0),w*2+1,1)}}g.fillStyle='#fff0c8';g.fillRect(x-3,y-4,2,2)}}
-function drawWorld(){if(giants.shell.st==='outside'){giants.drawOutside(cx);return}const g=cx,t=time.value,sh=calm?0:view.shake,jx=sh>0?Math.round((rnd()-.5)*7*sh):0,jy=sh>0?Math.round((rnd()-.5)*7*sh):0;cL=Math.round(view.x*U-W/2)+jx;cT=Math.round(-view.y*U-H/2)+jy;const dip=Math.max(0,cT+190-(H-234)*-.5|0);
+function drawWorld(){CRY.use(AREAS.indexOf(A));if(giants.shell.st==='outside'){giants.drawOutside(cx);return}const g=cx,t=time.value,sh=calm?0:view.shake,jx=sh>0?Math.round((rnd()-.5)*7*sh):0,jy=sh>0?Math.round((rnd()-.5)*7*sh):0;cL=Math.round(view.x*U-W/2)+jx;cT=Math.round(-view.y*U-H/2)+jy;const dip=Math.max(0,cT+190-(H-234)*-.5|0);
  g.drawImage(sky,0,0);const tile=(im,k,y)=>{const w=im.width,o=((Math.round(cL*k)%w)+w)%w;for(let x=-o;x<W;x+=w)g.drawImage(im,x,y)};
  const py=k=>-Math.min(66,Math.round(clamp((cT+H-60)*k,0,66)));tile(far,.14,py(.12));drawSchool(g);drawWatcher(g);drawShade(g);giants.stilts.drawFar(g);const my=py(.3);
  for(const v of vents){const x=((v.x-cL*.42)%WW+WW)%WW-(((v.x-cL*.42)%WW+WW)%WW>W+80?WW:0);if(x<-60||x>W+60)continue;for(let i=0;i<24;i++){const k=(i/24+t*.09+v.x*.01)%1,r=2+k*13,X=Math.round(x+Math.sin(k*7+i+t*.4)*k*11+k*k*26),Y=Math.round(v.y+my-k*95),q=Math.max(1,Math.round(r/2));g.fillStyle=k<.07?'#b8330f':k<.13?'#6b160c':i%3?'#0c181d':'#17282b';for(let j=-q;j<=q;j++){if(k>.55&&(Y+j)&1&&Math.abs(j)>q*.3)continue;const w=Math.round(Math.sqrt(q*q-j*j));g.fillRect(X-w,Y+j,w*2+1,1)}}}
@@ -159,7 +159,7 @@ const music=dt=>{theme-=dt;if(theme>0||!AC||mute)return;const fight=boss.on||min
 
 /* ---------- state ---------- */
 const hero=grower(),model=grower();world.add(hero.root);lab.add(model.root);
-const G={mode:'title',meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:{},worn:{},got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{},found:{},taught:{},form:''};
+const G={mode:'title',meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:{},worn:{},got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{},found:{},taught:{},form:'',seed:1};
 const gem={x:0,y:0,vy:0,show:false,free:false};
 const P={x:4,y:2.4,vx:0,vy:0,f:1,p:0,hp:26,cd:0,bite:9,hit:null,lunge:0,rest:0,inv:0,flash:0,latch:null,dead:0,yaw:0,sc:.36,shockT:0};
 const foes=[],items=[],cols=[];
@@ -167,7 +167,7 @@ const boss={g:bare(FOES.boss()),on:false,hp:92,max:92,x:48,y:3,f:-1,st:'wait',t:
 const part=s=>s==='teeth'&&G.worn.horn===4?PARTS.horn.list[4]:PARTS[s].list[G.worn[s]],stat=k=>{let v=1;for(const s in PARTS)v*=PARTS[s].list[G.worn[s]][k]??1;return k==='speed'&&G.form?v*FORMS[G.form].speed:v},hornUp=()=>part('horn').ram&&(!part('horn').uses||P.horn>0),maxHp=()=>SIZES[G.size].hp+(G.form?FORMS[G.form].hp:0);
 const input={x:0,y:0,down:false,held:0};
 let sayT=0;const say=(t,d=3.4)=>{$('#say').textContent=t;$('#say').classList.add('on');sayT=d},tip=(k,t,d)=>{if(!G.tips[k]){G.tips[k]=1;say(t,d)}};
-const KEY='marrow-reef-2',save=()=>{try{const{meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best,found,taught,form}=G;localStorage.setItem(KEY,JSON.stringify({meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best,found,taught,form}))}catch{}},load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)),o=d?.own?.teeth;
+const KEY='marrow-reef-2',save=()=>{try{const{meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best,found,taught,form,seed}=G;localStorage.setItem(KEY,JSON.stringify({meat,marrow,eaten,kills,secs,nest,own,worn,got,tips,size,cry,at,beat,best,found,taught,form,seed}))}catch{}},load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)),o=d?.own?.teeth;
  // saves from before the Nipper jaws: slide the later jaws along one place, and count the new set as grown if any of them were
  if(o&&o.length===4){o.splice(1,0,o[1]||0);if(d.worn.teeth>0)d.worn.teeth++}
  // saves from before the sea map: any branch already grown counts as having had its crystal
@@ -179,8 +179,8 @@ const settle=a=>{layout(a);tint();plant();backdrop();stock()};
 const drop=(k,x,y,v,o={})=>{const m=k==='meat'?meatModel():marrowModel();m.scale.setScalar(k==='meat'?(v>5?.95:.72):.9);m.position.set(x,y,.1);world.add(m);items.push({k,x,y,v,m,t:0,vx:(rnd()-.5)*2,vy:1.4,...o})};
 const secrets=()=>{if(A.secret&&!G.got[A.secret[0]])drop('marrow',A.secret[1],A.secret[2],1,{keep:1,still:1,id:A.secret[0]})};
 const clearItems=f=>{for(let i=items.length-1;i>=0;i--)if(f(items[i])){world.remove(items[i].m);items.splice(i,1)}};
-function fresh(){R2.pend=null;Object.assign(G,{meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:Object.fromEntries(Object.keys(PARTS).map(k=>[k,PARTS[k].list.map((_,i)=>i?0:1)])),worn:Object.fromEntries(Object.keys(PARTS).map(k=>[k,0])),got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{},found:{},taught:{},form:''})}
-function begin(d){fresh();if(d)Object.assign(G,d);clearItems(()=>1);dress(true);P.hp=maxHp();P.horn=3;toMap(!d)}
+function fresh(){R2.pend=null;Object.assign(G,{meat:0,marrow:0,eaten:0,kills:0,secs:0,nest:0,own:Object.fromEntries(Object.keys(PARTS).map(k=>[k,PARTS[k].list.map((_,i)=>i?0:1)])),worn:Object.fromEntries(Object.keys(PARTS).map(k=>[k,0])),got:{},tips:{},size:0,cry:{},at:0,beat:0,best:{},found:{},taught:{},form:'',seed:1+Math.floor(Math.random()*1e6)})}
+function begin(d){fresh();if(d)Object.assign(G,d);CRY.plant(G.seed);clearItems(()=>1);dress(true);P.hp=maxHp();P.horn=3;toMap(!d)}
 const dress=snap=>{hero.form(G.form);model.form(G.form);hero.age(G.size);model.age(G.size);for(const s in PARTS)hero.wear(s,s==='horn'&&part('horn').uses&&P.horn<=0?0:look(s,G.worn[s]),snap)};
 function respawn(){P.horn=3;P.heart=0;dress(true);Object.assign(P,{x:NESTS[G.nest],y:floor(NESTS[G.nest])+1.6,vx:0,vy:0,f:1,p:0,hp:maxHp(),dead:0,inv:1.5,lunge:0,latch:null,bite:9,rest:0,idle:0,peek:0,near:0});foes.forEach(e=>{if(e.x0>P.x-12&&!e.dead)reset(e)});resetBoss();view.x=P.x+2;view.y=3.4}
 function resetBoss(){resetMini();weeds.forEach(w=>w.gone=0);Object.assign(boss,{on:false,hp:boss.max,x:48,y:3,f:-1,st:'wait',t:0,n:0,flash:0,yaw:PI});boss.g.visible=!!A.boss;cols.forEach(c=>{c.dead=false;c.k=1})}
