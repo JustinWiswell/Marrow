@@ -34,7 +34,7 @@ export const AREAS=[
 // dens: [kind, where] for the big secret, then the kind of the small one by the way out. The key to a big one always comes from another area.
 const DEN={reef:['rock',28,'clam'],lily:['thicket',24,'pipe'],vents:['pipe',13,'current'],caves:['clam',22,'spines'],drift:['current',37,'thicket'],trench:['spines',29,'rock']};
 const HIDE={reef:'wall',lily:'body',vents:'wall',caves:'body',drift:'wall',trench:'lure'},GIANT={lily:'stilt',vents:'flue',trench:'deep',drift:'sky',caves:'shell'};
-for(const a of AREAS)if(!a.boss){const f=a.floor,o=a.len,k=a.giant=GIANT[a.id],h=a.hide=k||HIDE[a.id];a.lair=[o+4,o+27];a.nests=[...a.nests,o-2];a.len=o+(k==='deep'?81:k==='sky'||k==='stilt'||k==='flue'?84:k==='shell'?91:h==='wall'?50:41);a.cry=k==='deep'?o+50:k==='sky'||k==='stilt'||k==='flue'?o+56:k==='shell'?o+63:h==='wall'?o+33:o+17;
+for(const a of AREAS)if(!a.boss){const f=a.floor,o=a.len,k=a.giant=GIANT[a.id],h=a.hide=k||HIDE[a.id];a.lair=[o+4,o+27];a.nests=[...a.nests,o-2];a.len=o+(k==='deep'?81:k==='sky'||k==='stilt'||k==='flue'?84:k==='shell'?91:h==='wall'?50:41);a.cry=k==='deep'?o+50:k==='flue'?o+66:k==='sky'||k==='stilt'?o+56:k==='shell'?o+63:h==='wall'?o+33:o+17;
  if(k){a.zone=k==='deep'?[o+41,o+67]:k==='sky'||k==='stilt'||k==='flue'?[o+42,o+70]:[o+42,o+67];a.nests.push(o+34)}a.vault=k==='shell';{const[q,x,p]=DEN[a.id];a.dens=[{id:a.id,kind:q,x,s:a.id==='caves'?.86:1,big:1},{id:a.id,kind:p,x:a.len-5.4,s:.74}]}
  const low=k==='deep'?1.7:k==='sky'?5:0,base=x=>f(x)*(1-smooth(o-3,o+3,x))-low*smooth(o+36,o+43,x)+(k==='shell'&&x>o+36?0:.12*Math.sin(x*.9)*smooth(o,o+3,x));
  a.floor=k==='shell'?x=>{const u=(x-o-54.5)/12.4,b=base(x);return u*u<1?Math.min(b,2.1-4.7*Math.sqrt(1-u*u)):b}:base}
