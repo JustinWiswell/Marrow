@@ -27,7 +27,7 @@ export function makeDens(e){const{P,G,U,SFX,puff,hurt,say,drop,part,floor,rnd,no
  const f0=d=>floor(d.x),spot=d=>d.kind==='clam'?[d.x-.7*d.s,f0(d)+1.05*d.s]:[d.x+.7*d.s,f0(d)+.75*d.s];
  function place(){list=(e.A.dens||[]).map(q=>{const d={...q,hits:0,k:1,inside:false,msg:0,shake:0};if(done(d)){d.open=true;d.k=0;d.broken=1}if(d.kind==='current')d.open=true;paint(d,d.kind);return d})}
  // small dens give up their Marrow once
- const unlock=d=>{d.open=true;if(!d.big&&!G.taught[d.id]){G.taught[d.id]=1;const[x,y]=spot(d);drop('marrow',x-.3,y+.3,1,{keep:1});drop('meat',x+.4,y+.3,10,{keep:1});e.save();e.tip('taught','The part you just grew opens doors. Somewhere there is a bigger one like this.',5)}};
+ const unlock=d=>{d.open=true;if(!d.big&&!G.taught[d.id]){G.taught[d.id]=1;const[x,y]=spot(d);drop('marrow',x-.3,y+.3,1,{keep:1});drop('meat',x+.4,y+.3,10,{keep:1});e.save();e.tip('taught','Parts open doors. Somewhere there is a bigger one like this.',5)}};
  const hint=d=>{if(d.msg<=0){d.msg=7;say(HINT[d.kind],4.2);SFX.no()}};
  // nothing you might want to eat can sit inside a den you cannot get into
  function keepOut(){for(const d of list){const s=d.s,f=f0(d),a=(d.kind==='clam'?3.2:4.2)*s,b=(d.kind==='clam'?2.4:3.7)*s;if(d.kind==='current'||d.kind==='pipe'?has[d.kind]():d.open||d.broken)continue;
@@ -42,7 +42,7 @@ export function makeDens(e){const{P,G,U,SFX,puff,hurt,say,drop,part,floor,rnd,no
    if((d.kind==='pipe'||d.kind==='thicket')&&!key&&!d.open&&q<1.06&&mouth&&e.input.x>.3)hint(d);
    // solid all round, except through an open mouth
    if(d.kind==='clam'&&d.open){if(dx>.8*s&&dx<2.4*s&&dy<2.3*s&&P.vx>0){P.x=lerp(P.x,d.x+.8*s,.7);P.vx=0}continue}if(d.inside){if(q>=1.02&&dx<0){d.inside=false;continue}P.y=Math.min(P.y,f+(dx<-1.2*s?1.35:1.85)*s);P.x=Math.min(P.x,d.x+1.75*s);continue}
-   if(q<1){if((d.open||d.kind==='spines'&&d.broken)&&mouth){d.inside=true;continue}q=Math.max(q,.05);P.x=lerp(P.x,d.x+(Math.abs(dx)<a*.6?dx/q:Math.sign(dx)*a*Math.sqrt(Math.max(.1,1-Math.min(1,Math.max(0,dy)/b)**2))),.6);if(dy>.2&&(e.input.y>.3||Math.abs(dx)<a*.6))P.y=lerp(P.y,f+dy/q,.6);if(P.vx*dx<0)P.vx*=.5;if(P.vy<0)P.vy*=.5}}}
+   if(q<1){if((d.open||d.kind==='spines'&&d.broken)&&mouth){d.inside=true;continue}q=Math.max(q,.05);const top=Math.abs(dx)<a*.6&&dy>b*.72;if(!top)P.x=lerp(P.x,d.x+Math.sign(dx)*a*Math.sqrt(Math.max(.1,1-Math.min(1,Math.max(0,dy)/b)**2)),.6);if(dy>.2&&(e.input.y>.3||top))P.y=lerp(P.y,f+b*Math.sqrt(Math.max(0,1-(dx/a)**2))+.02,.6);if(!top&&P.vx*dx<0)P.vx*=.5;if(P.vy<0)P.vy*=.5}}}
  // returns true when a bite lands on a den
  function bite(mx,my,seen){for(const d of list){if(seen.has(d))continue;const f=f0(d),s=d.s;if(d.kind==='clam'&&!d.open&&hyp((mx-d.x)/(3.1*s),Math.max(0,my-f)/(2.3*s))<1.18){seen.add(d);d.shake=1;if(!has.clam()){SFX.clank();hint(d);return true}d.hits++;SFX.crash();SFX.clank();view.shake=.4;puff(mx,my,12,1.4,'#dcc49a',.08);if(d.hits>=(d.big?3:2)){view.shake=.8;puff(d.x-1.4*s,f+1.3*s,30,1.8,'#fff0cc',.09);unlock(d)}return true}
    if(d.big&&d.open&&!G.found[d.id]){const[x,y]=spot(d);if(hyp(mx-x,my-y)<1.2||hyp(P.x-x,P.y-y)<1.9){seen.add(d);G.found[d.id]=1;SFX.chime();SFX.grow();view.shake=.6;puff(x,y,40,2,'#39c4e8',.09);puff(x,y,16,1.4,'#ffffff',.07);e.found(d.id);return true}}}return false}

@@ -8,13 +8,13 @@ window.bot=secs=>{const dt=1/30;for(let k=0;k<secs*30;k++){if(G.mode==='win'||G.
  if(boss.on&&boss.hp>0){if(boss.st==='stuck'){tx=boss.x-boss.f*3;ty=boss.y+(Math.abs(P.x-tx)>1.5?(boss.y>3.5?-2.4:2.4):0);want=Math.hypot(P.x-(boss.x-boss.f*2.5),P.y-boss.y)<1.9;if(want)tx=boss.x-boss.f*2.3}
    else if(boss.st==='charge'){tx=P.x;ty=P.y>=boss.y?boss.y+3.2:boss.y-3.2;if(ty>6.4)ty=boss.y-3.2;if(ty<.5)ty=boss.y+3.2}
    else{const c=cols.filter(c=>!c.dead).sort((a,b)=>Math.abs(a.x-P.x)-Math.abs(b.x-P.x))[0];tx=c?c.x+(P.x>boss.x?3:-3):(boss.x>41?30:52);ty=3.2}}
- else if(giants.sky.on&&giants.sky.st!=='dying'){const s=giants.sky,k=s.knots.filter(k=>k.hp>0).sort((a,b)=>Math.abs(s.x+a.u*9.3-P.x)-Math.abs(s.x+b.u*9.3-P.x))[0],[kx,ky]=k?giants.knotAt(k):[s.x,9];tx=kx-.8;ty=ky;want=Math.hypot(P.x-kx,P.y-ky)<1.8;
-   // stay clear of any strand that hangs at our height or just above it, and wait low down for a gap
-   let push=0,blocked=false;for(const r of s.strands){const lo=giants.tip0(r),d=P.x-giants.strandX(r,P.y+.6);if(lo<P.y+1.6&&Math.abs(d)<1){push+=(d>0?1:-1)*(1.1-Math.abs(d));if(Math.abs(d)<.75)blocked=true}}
-   if(!want&&push){tx=P.x+Math.sign(push)*1.5;if(blocked)ty=P.y-.3}else if(P.y<4&&Math.abs(tx-P.x)>1)ty=Math.min(ty,P.y+2)}
+ else if(giants.sky.on&&giants.sky.st!=='dying'){const s=giants.sky,fl=m.floor(P.x),wave=s.strands.some(q=>q.low===-1&&(q.st==='warn'||q.st==='down'));tx=s.x;ty=fl+(wave?1:2.2);
+   if(s.fed&&s.fed.d>.6){const[kx,ky]=giants.knotAt(s.fed);tx=kx+(P.x>kx?.8:-.8);ty=ky;want=Math.hypot(P.x-kx,P.y-ky)<1.9}
+   // step out from under anything that is about to fall
+   let push=0;for(const q of s.strands){const d=P.x-(s.x+q.u*9.3);if(q.low!==-1&&(q.st==='warn'||q.st==='down')&&Math.abs(d)<.85)push+=(d>0?1:-1)*(1-Math.abs(d))}if(push)tx=P.x+Math.sign(push)*2}
  else if(giants.shell.on&&giants.shell.st!=='dying'){const s=giants.shell;let best=null,bd=99,flee=null;for(const a of s.arms){if(a.st==='peek'||a.st==='thrust'){flee=a;continue}if(a.cut)continue;for(let i=6;i<=17;i++){const[x,y]=giants.armPt(a,i/18*a.k),d=Math.hypot(x-P.x,y-P.y);if(d<bd){bd=d;best=[x,y]}}}
    if(flee&&flee.t<.75){const dx=P.x-flee.h.x,dy=P.y-flee.h.y,l=Math.hypot(dx,dy)||1,sg=(-dy*(s.cx-P.x)+dx*(s.cy-P.y))>0?1:-1;tx=P.x-dy/l*4*sg;ty=P.y+dx/l*4*sg}else if(best){[tx,ty]=best;want=bd<1.5}else{tx=s.cx;ty=s.cy}}
- else if(deep.on&&deep.st!=='dying'){const s=deep.st,safe=A.zone[0]+3;if(s==='tired'){tx=deep.lx-.9;ty=deep.ly-.1;want=Math.hypot(P.x-deep.lx,P.y-deep.ly)<1.9;if(deep.t<.5)tx=safe}else{tx=s==='loom'?safe+3:safe;ty=s==='inhale'?m.floor(P.x)+.5:3}}
+ else if(deep.on&&deep.st!=='dying'){const s=deep.st,safe=A.zone[0]+3;if(s==='tired'){tx=deep.lx-.9;ty=deep.ly-.1;want=Math.hypot(P.x-deep.lx,P.y-deep.ly)<1.9;if(deep.t<.5)tx=safe}else{tx=s==='loom'?safe+1:s==='coil'||s==='surge'||s==='dark'?A.zone[0]+1:safe;ty=s==='inhale'?m.floor(P.x)+.5:3}}
  else if(mini.on&&mini.st!=='dying'){const s=mini.st,tired=s==='rest',under=mini.d.armour?1.1:0,far=Math.hypot(P.x-mini.x,P.y-mini.y);
    if(tired){tx=(mini.x-P.x)*P.f>0?mini.x+(P.x>mini.x?.9:-.9):mini.x;ty=mini.y-under*.6;want=far<2.1&&(mini.x-P.x)*P.f>0}
    else if(s==='rush'||s==='wind'&&mini.t<.3){tx=P.x+(P.x>mini.x?1:-1)*.6;ty=P.y>=mini.y?P.y+3:P.y-3;if(ty>6.4&&P.y>5.6)ty=P.y-3;if(P.y<1.4)ty=P.y+3}

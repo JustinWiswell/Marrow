@@ -1,7 +1,8 @@
 // Marrow, chapter 1: the fish. Seven areas joined by a sea map
-import {T,PI,lerp,clamp,rnd,paint,grower,FORMS,FOES,angler,meatModel,marrowModel,time,beat} from './models.js';
+import {T,PI,lerp,clamp,rnd,paint,grower,FORMS,FOES,meatModel,marrowModel,time,beat} from './models.js';
 import {PARTS,STAGES,look} from './evolve.js';
 import {AREAS,MAP,WORD,NEED} from './areas.js';
+import {makeGloam} from './gloam.js';
 import {GIANTS,makeGiants} from './giants.js';
 import {makeDens,PRIZE} from './dens.js';
 import {makeMemories} from './memories.js';
@@ -10,7 +11,7 @@ import {CRY,GLOW,wreck,watcherArt,seaMap} from './sites.js';
 const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a));return k*k*(3-2*k)},hyp=Math.hypot;
 
-const SIZES=[{eat:0,s:.47,hp:26},{eat:60,s:.51,hp:32},{eat:180,s:.52,hp:38}];
+const SIZES=[{eat:0,s:.47,hp:26},{eat:STAGES[1].eat,s:.51,hp:32},{eat:STAGES[2].eat,s:.52,hp:38}];
 
 /* ---------- the level ---------- */
 // A is the area being played. The lists below are refilled by layout() each time the fish dives somewhere new.
@@ -110,29 +111,27 @@ function drawWorld(){if(giants.shell.st==='outside'){giants.drawOutside(cx);retu
  for(const s of ST){const c=s.c,up=c.fy!==0,x=sx(up?lerp(c.x0,c.x1,s.v):c.fx>0?lerp(c.x0,c.x1,s.u):lerp(c.x1,c.x0,s.u)),y=syy(up?lerp(c.y0,c.y1,s.u):lerp(c.y0,c.y1,s.v)),n=Math.round(4+14*Math.sin(s.u*PI));g.fillStyle=s.w>.5?'#86b3a0':'#4f8580';up?g.fillRect(x,y,1,n):g.fillRect(x,y,n,1)}
  for(const w of weeds){const x=sx(w.x);if(x<-20||x>W+20)continue;const y=bed(w.x*U)-cT+4,ripe=w.gone<=0,k=ripe?1:clamp(1-w.gone/8)*.6+.25;for(let b=0;b<4;b++){const h=Math.round((22+(b*9+w.o*3|0)%14)*k);for(let i=0;i<h;i++){const q=x+(b-1.5)*4+Math.round(Math.sin(t*1.5+w.o+b+i*.13)*i*.13);g.fillStyle='#0c140a';g.fillRect(q-1,y-i,4,1);g.fillStyle=i>h-4?'#b6c25a':i%4<2?'#6b8a34':'#4a6a2a';g.fillRect(q,y-i,2,1);if(i%5===3){g.fillStyle='#6b8a34';g.fillRect(q+(i%2?2:-1),y-i,1,1)}}}
   if(ripe)for(let b=0;b<w.n;b++){const q=x+(w.n>1?b*11-6:0)+Math.round(Math.sin(t*1.6+w.o+b)*2),Y=y-37-(b%2)*5+Math.round(Math.sin(t*2+b));g.fillStyle='#0c140a';g.fillRect(q-3,Y-2,7,5);g.fillRect(q-2,Y-3,5,7);g.fillStyle='#a9d04a';g.fillRect(q-2,Y-2,5,5);g.fillStyle=Math.sin(t*4+w.o)>0?'#f4ffb0':'#dcf08a';g.fillRect(q-1,Y-1,2,2)}}
- dens.draw(g);giants.drawShell(g);
+ dens.draw(g);giants.drawShell(g);gloam.draw(g,deep,P);
  // creatures sit on whole pixels
  for(const o of world.children)if(o.isGroup||o.isMesh){o.userData.p=[o.position.x,o.position.y];o.position.x=grid(o.position.x);o.position.y=grid(o.position.y)}
  cam.position.set(cL/U,-cT/U,0);sprites(world,cam);g.drawImage(gl.domElement,0,0);for(const o of world.children)if(o.userData.p)[o.position.x,o.position.y]=o.userData.p;
+ if(deep.dark>.02)gloam.over(g,deep);
  if(P.ask>.05){const s=Math.max(2,Math.round(H/58)),k=Math.min(1,P.ask*1.2),x=Math.round(W/2+H*.36),y=Math.round(H*.3-Math.sin(k*PI)*8-k*8);['.####.','##..##','....##','...##.','..##..','......','..##..'].forEach((r,j)=>{for(let i=0;i<6;i++)if(r[i]==='#'){g.fillStyle='#0b1413';g.fillRect(x+i*s-s,y+j*s-s,s*3,s*3)}});['.####.','##..##','....##','...##.','..##..','......','..##..'].forEach((r,j)=>{for(let i=0;i<6;i++)if(r[i]==='#'){g.fillStyle=j<3?'#f4ecc8':'#d2b47c';g.fillRect(x+i*s,y+j*s,s,s)}})}
  for(const b of B)if(b.l>0){g.fillStyle=b.c;const z=Math.max(1,Math.round(b.s*U*Math.min(1,b.l*3)*1.3));g.fillRect(sx(b.x),syy(b.y),z,z)}
  for(const p of pops){const x=sx(p.x)-6,y=syy(p.y)-Math.round(p.t*20),d=p.n>1?['111','001','111','100','111']:['010','110','010','010','111'];for(const[o,c]of[[1,'#0b1413'],[0,'#d8f08a']]){g.fillStyle=c;g.fillRect(x+o,y+4+o,6,2);g.fillRect(x+2+o,y+2+o,2,6);d.forEach((r,j)=>{for(let i=0;i<3;i++)if(r[i]==='1')g.fillRect(x+8+i*2+o,y+j*2+o,2,2)})}}
  g.fillStyle='#74713f';for(const[a,b,k]of SNOW){const x=((a-cL*(.5+k)-t*4)%(W+20)+W+20)%(W+20)|0,y=((b-cT*(.5+k)+t*(5+k*7))%H+H)%H|0;if(k>.4||(x+y)%2)g.fillRect(x,y,1,1)}
  if(cT+H<bed(view.x*U)+80&&!giants.inside())tile(front,1.5,0)}
 // the crystal and the wreck it came in. pass 0 is behind the bed, pass 1 in front of it
-function drawSite(g,pass){const X=pass&&A.cry?gem.x:A.cry??41,x=sx(X),b=bed(X*U)-cT-(pass&&A.cry?Math.round(gem.y*U):0),t=time.value;if(!pass&&deep.halo>.02){const n=Math.round(150+250*deep.halo),lx=syy(deep.ly);g.globalAlpha=1;g.drawImage(shadeGlow(),Math.round(sx(deep.lx)-n+120*deep.halo),lx-Math.round(n*.62),n*2,Math.round(n*1.24))}
- if(!pass&&deep.live&&deep.st!=='dying')g.drawImage(GLOW[calm?1:Math.round(1+Math.sin(t*2.2))],sx(deep.lx)-100,syy(deep.ly)-100);
+function drawSite(g,pass){const X=pass&&A.cry?gem.x:A.cry??41,x=sx(X),b=bed(X*U)-cT-(pass&&A.cry?Math.round(gem.y*U):0),t=time.value;
  if(x<-260||x>W+260)return;if(pass&&A.cry&&!gem.show)return;
  if(!pass){if(A.vault)return;const w=A.art??=wreck(AREAS.indexOf(A));g.drawImage(w,x-(A.boss?115:138),b-84);if(!A.boss)return}else if(A.boss)return;
  const lit=A.boss?G.beat?0:1:!G.cry[A.slot],k=A.boss?'big':'',im=CRY[k?(lit?'bigLit':'bigDim'):lit?'lit':'dim'];if(lit){const q=GLOW[calm?1:Math.round(1+Math.sin(t*2.2))];g.drawImage(q,x-100,b-136)}
  const j=siteHit>0?Math.round((rnd()-.5)*5):0;g.drawImage(im,x-(im.width>>1)+j,b-im.height+9);if(lit&&!calm)for(let i=0;i<7;i++){const u=(t*.22+i/7)%1;g.fillStyle=i%2?'#a8f2ff':'#39c4e8';g.fillRect(Math.round(x+Math.sin(i*2.4+t*.6)*(20+i*4)),Math.round(b-8-u*96),1,u<.7?2:1)}}
 // something keeps an eye on the experiment: a hard black shape far off, just after a crystal is taken
 let siteHit=0,watcher=null;function drawWatcher(g){const w=watcher;if(!w)return;const t=w.t,go=smooth(5.2,6.6,t),x=Math.round(lerp(W+60,W*.66,smooth(0,2.6,t))+go*W*.5),y=Math.round(H*.2+Math.sin(t*1.3)*3-go*go*H*.6);g.drawImage(watcherArt,x-46,y);for(let i=-1;i<2;i++){g.fillStyle=t>2.6&&t<5.2?(Math.floor(t*5)%3===i+1?'#ffffff':'#17708c'):'#39c4e8';g.fillRect(x+i*18-1,y+9,3,2)}}
-// a wide, faint light behind the giant, so that his outline reads before he does
-let halo=null;const shadeGlow=()=>halo??=(()=>{const L=new Layer(400,248,0,0,false),A1=hex('#1d4a5e'),A2=hex('#133042');for(let y=0;y<248;y++)for(let x=0;x<400;x++){const d=hyp((x-200)/200,(y-124)/124),k=1-d;if(k>bay(x,y)*1.05)L.set(x,y,k>.5?A1:A2)}return L.canvas()})();
 // long before you meet him, something the size of a hill goes by in the dark, with one small light in front
-let pass=null,shape=null;function drawShade(g){if(!pass)return;if(!shape||shape.width!==W){const f=deep.body??=angler(),s=new T.Scene(),c=new T.OrthographicCamera(0,W/U,0,-H/U,-60,60);s.add(f.root);const was=f.lit.uR.value;f.lit.uR.value=0;f.eyeM.emissiveIntensity=0;f.show(true);f.root.visible=true;f.root.scale.setScalar(2.5);f.root.position.set(W/U*.5,-H/U*.52,0);f.root.rotation.set(0,PI+.2,0);f.lure.visible=false;f.update(0,{open:.1});sprites(s,c);const k=document.createElement('canvas');k.width=W;k.height=H;const q=k.getContext('2d');q.drawImage(gl.domElement,0,0);q.globalCompositeOperation='source-in';q.fillStyle='#07090f';q.fillRect(0,0,W,H);shape=k;f.lure.visible=true;f.lit.uR.value=was;s.remove(f.root);if(deep.live){world.add(f.root);f.show(deep.st!=='lure');deepDraw(0)}}
- const x=Math.round(W*1.25-pass.t*W*.16),y=Math.round(H*.02+Math.sin(pass.t*.8)*4);g.drawImage(shape,x-W/2,y);const lx=x-Math.round(2.05*2.5*U*.95),ly=y+Math.round(H*.52-.2*2.5*U);g.fillStyle='#17708c';g.fillRect(lx-2,ly-3,5,7);g.fillStyle=Math.sin(time.value*3)>-.3?'#a8f2ff':'#39c4e8';g.fillRect(lx-1,ly-2,3,5)}
+let pass=null,shape=null;function drawShade(g){if(!pass)return;if(!shape||shape.width!==Math.round(W*1.1))shape=gloam.shape(Math.round(W*1.1),H,.72);
+ const x=Math.round(W*1.25-pass.t*W*.16),y=Math.round(H*.02+Math.sin(pass.t*.8)*4);g.drawImage(shape,x-W/2,y);const lx=x-W/2+Math.round(W*.462-165),ly=y+Math.round(H*.5);g.fillStyle='#17708c';g.fillRect(lx-2,ly-3,5,7);g.fillStyle=Math.sin(time.value*3)>-.3?'#a8f2ff':'#39c4e8';g.fillRect(lx-1,ly-2,3,5)}
 function drawLab(){cx.drawImage(sky,0,0);cx.drawImage(far,-120,0);cx.drawImage(mid,-330,30);labCam.position.set(0,0,0);sprites(lab,labCam);cx.drawImage(gl.domElement,0,0)}
 const SNOW=Array.from({length:60},()=>[rnd()*900,rnd()*300,rnd()]);
 
@@ -195,7 +194,7 @@ function hurt(n,fx,fy){if(P.inv>0||P.dead||G.mode!=='play')return;P.hp-=n*(P.lat
  if(P.hp<=0)die()}
 function die(){P.dead=.01;const lost=Math.floor(G.meat*.25);clearItems(i=>i.mine);G.meat-=lost;if(lost){const far=(A.boss||mini.on||giantOn())&&P.x>ARENA[0]-2;drop('meat',far?ARENA[0]-6:P.x,far?2:Math.max(P.y,floor(P.x)+.6),lost,{keep:1,mine:1})}puff(P.x,P.y,22,1.3,'#e07a34',.08);say(lost?`You left ${lost} meat where you fell`:'Back to the nest',3)}
 function strike(e,n){const d=e.d,t=part('teeth');let k=d.shell?(t.shell??.4):1;if(d.shell&&k<1){SFX.clank();tip('shell','Shells blunt your bite. Armour jaws shear through them.')}else SFX.hit();e.hp-=n*k;e.flash=1;freeze=Math.max(freeze,.045);e.mad=1;const push=stat('push')*(e.k==='hunter'?1.2:4);e.vx+=P.f*push;if(e.st==='wind'&&!d.elite)e.st='roam',e.t=.6;puff(e.x,e.y+(d.shell?.3:0),6,.9,k<1?'#ffe9c9':'#b8433f',.055);if(e.hp<=0)kill(e)}
-function kill(e){if(e.dead)return;e.dead=.01;G.kills++;if(G.found.trench&&P.hp<maxHp()&&!P.dead){P.hp=Math.min(maxHp(),P.hp+2);pop(e.x,e.y+.6,2)}if(P.latch===e)P.latch=null;const v=(e.d.loot+e.stole)*(e.again>=3?.5:1);drop('meat',e.x,e.y+.2,Math.ceil(v));if(e.d.elite||rnd()<.05)drop('marrow',e.x+.3,e.y+.5,1);puff(e.x,e.y,14,1.2,'#a3b8a0',.07);tip('meat','Eat the meat before it rots or a rival takes it')}
+function kill(e){if(e.dead)return;e.dead=.01;G.kills++;if(G.found.trench&&P.hp<maxHp()&&!P.dead){P.hp=Math.min(maxHp(),P.hp+2);pop(e.x,e.y+.6,2)}if(P.latch===e)P.latch=null;const v=(e.d.loot+e.stole)*(e.again>=3?.5:1);drop('meat',e.x,e.y+.2,Math.ceil(v));if(e.k==='hunter'&&!e.paid||rnd()<(e.d.elite?.2:.015))e.paid=1,drop('marrow',e.x+.3,e.y+.5,1);puff(e.x,e.y,14,1.2,'#a3b8a0',.07);tip('meat','Eat the meat before it rots or a rival takes it')}
 const bossZones=()=>[['tail',boss.x-boss.f*2.5,boss.y,1.05],['mid',boss.x-boss.f*.5,boss.y,1.15],['head',boss.x+boss.f*1.75,boss.y-.1,1.2]];
 function strikeBoss(z,n){const t=part('teeth'),k=z==='tail'?1:z==='mid'?.35:t.crush?.4:0;if(!k){SFX.clank();puff(boss.x+boss.f*1.8,boss.y,5,1,'#ffe9c9',.06);tip('armour','His head is armour. Go for the soft tail.');return false}SFX.hit();boss.hp-=n*k;boss.flash=1;freeze=Math.max(freeze,.05);puff(P.x+P.f*.6,P.y,8,1,'#b8433f',.07);if(boss.hp<=0)bossDead();return true}
 const mouth=()=>{const l=P.sc*(part('horn').sword?2.1:1.5);return[P.x+P.f*Math.cos(P.p)*l,P.y+Math.sin(P.p)*l]};
@@ -208,7 +207,7 @@ function snap(n,reach,seen){const[mx,my]=mouth();let any=bite(mx,my,seen)||dens.
  if(!seen.has(giants)&&giants.bite(mx,my,reach,n)){seen.add(giants);any=true;freeze=Math.max(freeze,.045)}
  if(boss.on&&boss.hp>0&&!seen.has(boss)){let b=null,bd=9;for(const[z,x,y,r]of bossZones()){const d=hyp(x-mx,y-my)-r;if(d<reach&&d<bd){bd=d;b=z}}if(b){seen.add(boss);any=true;if(strikeBoss(b,n)&&part('teeth').latch&&b==='tail'&&!P.latch){P.latch=boss;P.lt=2.2;P.lx=P.x-boss.x;P.ly=P.y-boss.y}}}return any}
 function startBite(){if(P.cd>0||P.rest>0||P.dead||P.latch)return;const t=part('teeth');P.cd=t.cd;P.bite=0;P.hit=new Set();P.hit2=new Set();SFX.bite();let best=null,bd=2.2;for(const e of foes){if(e.dead)continue;const d=hyp(e.x-P.x,e.y-P.y);if(d<bd&&(e.x-P.x)*P.f>-.2){bd=d;best=e}}if(best){P.vx+=(best.x-P.x)/bd*2.2;P.vy+=(best.y-P.y)/bd*2.6}}
-function eat(it){SFX[it.k==='meat'?'eat':'marrow']();puff(it.x,it.y,7,.7,it.k==='meat'?'#b8433f':'#ffd34d',.05);if(it.id)G.got[it.id]=1;if(it.k==='marrow'){G.marrow++;tip('marrow','Marrow buys the strongest parts');return}
+function eat(it){SFX[it.k==='meat'?'eat':'marrow']();puff(it.x,it.y,7,.7,it.k==='meat'?'#b8433f':'#ffd34d',.05);if(it.id)G.got[it.id]=1;if(it.k==='marrow'){G.marrow++;tip('marrow','Adult parts cost Marrow as well as meat. It is rare, so choose well',4);return}
  G.meat+=it.v;if(!it.mine)G.eaten+=it.v;P.hp=Math.min(maxHp(),P.hp+maxHp()*.04*Math.max(1,it.v/5));while(G.size<2&&G.eaten>=SIZES[G.size+1].eat){G.size++;hero.age(G.size);P.hp=maxHp();P.flash=0;P.grew=1;SFX.grow();puff(P.x,P.y,20,1.2,'#ffc050',.07);say(['','You are a juvenile now. A new column of the tree is open.','You are an adult now. The adult column of the tree is open.'][G.size],4.5)}
  if(nodes.some(n=>!G.own[n.k][n.i]&&!block(n.k,n.i)))tip('evolve','You can afford a new part. Tap the fish, top left.',5)}
 
@@ -294,35 +293,42 @@ function miniStep(dt){const m=mini,d=m.d;if(!A.boss)walls.forEach((w,i)=>w.k=ler
 
 /* ---------- the painted giants, Pall and Vault, borrow these tools from the game ---------- */
 dens=makeDens({P,G,U,SFX,puff,hurt,say,tip,drop,save,part,hornUp,floor,rnd,noise,bay,Layer,boulder,hex,time,calm,sx,syy,view,input,foes,items,found:id=>found(id),get A(){return A},get W(){return W},get C(){return C}});
+const gloam=makeGloam({noise,hash,bay,time,calm,sx,syy,U,get W(){return W},get H(){return H}});
 giants=makeGiants({P,G,U,SFX,tone,puff,hurt,say,tip,drop,dropGem,save,part,floor,rnd,hash,noise,bay,Layer,hex,taken:()=>taken(),time,calm,sx,syy,view,input,cine:v=>stage.classList.toggle('cine',v),get A(){return A},get W(){return W},get H(){return H},get cL(){return cL},get back(){return sky}});
 /* ---------- Gloam: the light at the bottom of the trench is his ---------- */
-const deep={on:false,st:'none',t:0,hp:0,max:1,x:0,y:0,open:0,r:0,halo:0,lx:0,ly:0,flash:0,turn:0,hang:[2.05,.2],body:null,root:new T.Group()};
-const PLAN=['inhale','surge','inhale','dark'];
-function placeDeep(){pass=null;if(deep.body)world.remove(deep.body.root);deep.live=A.giant==='deep'&&!G.best.deep;giants.place();if(deep.live){deep.body??=angler();deep.root=deep.body.root;world.add(deep.root);deep.root.visible=true}if(A.giant&&G.best[A.id])setArena(A.zone);resetDeep()}
+const deep={on:false,live:false,st:'none',t:0,hp:0,max:1,x:0,y:0,open:0,r:0,lx:0,ly:0,flash:0,turn:0,hang:[2.05,.2],at:[2.05,.2],dark:0,seen:false,lure:false,glow:0,glint:0};
+const PLAN=['inhale','surge','inhale','dark','surge'];
+function placeDeep(){pass=null;deep.live=A.giant==='deep'&&!G.best.deep;giants.place();if(deep.live)gloam.build();if(A.giant&&G.best[A.id])setArena(A.zone);resetDeep()}
 const giantOn=()=>deep.on||giants.on();
-function resetDeep(){giants.reset();Object.assign(deep,{on:false,st:deep.live?'lure':'none',t:0,max:GLOAM.hp+taken()*5,open:.1,r:0,halo:0,flash:0,turn:0,hang:[2.05,.2]});deep.hp=deep.max;if(!deep.live)return;deep.hx=A.zone[0]+17;deep.x=deep.hx+.6;deep.y=floor(deep.hx-6)+3.5;deep.body.show(false);deep.body.eyeM.emissiveIntensity=0;const q=(A.cry-deep.x)/-GLOAM.s;deep.hang=[q,(floor(A.cry)+1.6-deep.y)/GLOAM.s];deepDraw(0)}
-function deepDraw(dt){const d=deep,f=d.body,k=1-Math.exp(-dt*5);f.at.x=dt?lerp(f.at.x,d.hang[0],k):d.hang[0];f.at.y=dt?lerp(f.at.y,d.hang[1],k):d.hang[1];const sh=d.shake||0;d.root.scale.setScalar(GLOAM.s);d.root.position.set(d.x+(rnd()-.5)*sh,d.y+(rnd()-.5)*sh+Math.sin(time.value*.9)*.12,-3);d.root.rotation.set(0,PI+(d.st==='lure'||d.st==='hush'?0:.3),d.tilt||0);f.lit.uR.value=d.r;d.bt=(d.bt||0)+dt;if(!dt||d.bt>1/20){f.update(time.value,{open:d.open,swim:d.st==='surge'?4:1});d.bt=0}d.lx=f.lit.uO.value.x;d.ly=f.lit.uO.value.y-.7}
-function strikeDeep(n){const d=deep,k=d.st==='tired'?1:.35;SFX.chime();SFX.hit();d.hp-=n*k;d.flash=1;freeze=Math.max(freeze,.05);view.shake=.25;puff(d.lx,d.ly,10,1.3,'#a8f2ff',.07);if(k<1)tip('lure','You hit the light, but he barely noticed. Wait until he tires.',3.5);if(d.hp<=0){d.hp=0;d.st='dying';d.t=4.4;SFX.crash();SFX.roar();view.shake=1.3;dropGem(d.lx,d.ly);d.body.lure.visible=false}}
+function resetDeep(){giants.reset();Object.assign(deep,{on:false,st:deep.live?'lure':'none',t:0,max:GLOAM.hp+taken()*5,open:.1,r:deep.live?3.6:0,flash:0,turn:0,shake:0,dark:0,seen:false,lure:deep.live,glow:0,glint:0});deep.hp=deep.max;if(!deep.live)return;deep.hx=A.zone[0]+15;deep.x=deep.hx+.6;deep.y=floor(deep.hx-6)+3.5;deep.hang=[(deep.x-A.cry)/GLOAM.s,(floor(A.cry)+1.6-deep.y)/GLOAM.s];deep.at=[...deep.hang];deepMove(0)}
+// the light swings a little behind wherever he wants it
+function deepMove(dt){const d=deep,k=1-Math.exp(-dt*5);for(const i of[0,1])d.at[i]=dt?lerp(d.at[i],d.hang[i],k):d.hang[i];d.lx=d.x-d.at[0]*GLOAM.s*.97;d.ly=d.y+d.at[1]*GLOAM.s-.7+(d.seen?Math.sin(time.value*.9)*.12:0)}
+function strikeDeep(n){const d=deep,k=d.st==='tired'?1:.35;SFX.chime();SFX.hit();d.hp-=n*k;d.flash=1;freeze=Math.max(freeze,.05);view.shake=.25;puff(d.lx,d.ly,10,1.3,'#a8f2ff',.07);if(k<1)tip('lure','You hit the light, but he barely noticed. Wait until he tires.',3.5);if(d.hp<=0){d.hp=0;d.st='dying';d.t=4.4;SFX.crash();SFX.roar();view.shake=1.3;dropGem(d.lx,d.ly);d.lure=false}}
 function deepStep(dt){const d=deep;gemStep(dt);giants.step(dt);
  if(pass){pass.t+=dt;if(pass.t>9.5)pass=null}else if(A.giant==='deep'&&!G.best.deep&&!G.tips.shade&&P.x>50&&P.x<90){G.tips.shade=1;pass={t:0};tone(52,4,'sine',.16,41)}
- if(!d.live||d.st==='none')return;const f=d.body,L=()=>d.x-6.05,go=(x,v)=>d.x+=clamp(x-d.x,-v*dt,v*dt);d.t-=dt;d.flash=Math.max(0,d.flash-dt*4);d.shake=0;let open=.1,glow=0;const calmHang=[2.05,.2];
- if(d.st==='lure'){f.lure.visible=!G.cry[A.slot]||true;if(P.x>d.lx-3.4&&!P.dead){d.on=true;d.st='hush';d.t=1.3;SFX.watch();P.latch=null}}
- else if(d.st==='hush'){d.hang=[lerp(d.hang[0],2.05,dt*2),lerp(d.hang[1],.35,dt*2)];if(d.t<=0){d.st='shade';d.t=3.4;f.show(true);tone(44,3,'sine',.2,38);tone(61,3.2,'triangle',.1,52,.3)}}
- else if(d.st==='shade'){go(d.hx,1);d.halo=Math.min(1,d.halo+dt*.8);d.hang=calmHang;glow=clamp((1.3-d.t)*1.5);P.inv=Math.max(P.inv,.2);if(P.x>L()-5)P.vx-=26*dt;if(d.t<=0){d.st='dawn';d.t=2.8;SFX.roar();SFX.roar();view.shake=1;say('Gloam. The light was never yours. When he tires, bite it.',5.5)}}
- else if(d.st==='dawn'){d.r=Math.min(26,d.r+dt*8.5);open=d.t>.7?.95:.2;d.shake=.05;glow=1;P.inv=Math.max(P.inv,.2);if(P.x>L()-5)P.vx-=26*dt;if(d.t<=0){d.st='loom';d.t=.9}}
- else if(d.st==='loom'){go(d.hx,4.5);d.r=Math.min(26,d.r+dt*14);d.hang=[2.05,.2+.05*Math.sin(time.value*2)];open=.18;if(d.t<=0&&Math.abs(d.x-d.hx)<.3&&!P.dead){d.st=PLAN[d.turn++%4];d.t={inhale:2.6,surge:1.25,dark:2.7}[d.st];if(d.st==='surge')d.st='coil';SFX.roar()}}
- else if(d.st==='inhale'){open=1;d.hang=[1.9,.62];const mx=L()+1.4,my=d.y-.3,a=mx-P.x,b=my-P.y,q=hyp(a,b)||1,held=part('fins').grip&&P.y<floor(P.x)+1.6;if(held)tip('gust','Your fins hold the rock. Nothing can drag you.',3);if(!held&&!P.dead){P.vx+=a/q*17*dt;P.vy+=b/q*9*dt}for(let i=0;i<2;i++)if(rnd()<dt*40){const u=3+rnd()*9,w=(rnd()-.5)*7,o=B[bi=(bi+1)%130];Object.assign(o,{l:.7,x:mx-u,y:my+w,vx:u*2,vy:-w*1.9,s:.06,g:0,c:rnd()<.3?'#a8f2ff':'#4f8580'})}
+ if(!d.live||d.st==='none'){d.dark=Math.max(0,d.dark-dt*.5);return}
+ // r: how far his light reaches. glow: his eye. glint: teeth catching what is left when the light is out
+ const L=()=>d.x-6.05,go=(x,v)=>d.x+=clamp(x-d.x,-v*dt,v*dt),lit=(r,v=9)=>d.r+=clamp(r-d.r,-v*dt,v*dt),calmHang=[2.05,.2];d.t-=dt;d.flash=Math.max(0,d.flash-dt*4);d.shake=0;let open=.1,glow=0,glint=0,dark=1;
+ if(d.st==='lure'){dark=.9*smooth(A.zone[0]-9,A.zone[0]+4,P.x);if(P.x>d.lx-3.4&&!P.dead){d.on=true;d.st='hush';d.t=1.6;SFX.watch();P.latch=null}}
+ else if(d.st==='hush'){lit(2.2,2);d.hang=[lerp(d.hang[0],2.05,dt*2),lerp(d.hang[1],.35,dt*2)];if(d.t<=0){d.seen=true;d.st='shade';d.t=3.6;tone(44,3,'sine',.2,38);tone(61,3.2,'triangle',.1,52,.3)}}
+ // an eye opens in the black, then the light drifts back and finds his teeth
+ else if(d.st==='shade'){go(d.hx,1);lit(2.4,2);glow=clamp((2.9-d.t)*1.2);d.hang=[lerp(2.05,1.72,smooth(2.2,.6,d.t)),.2];P.inv=Math.max(P.inv,.2);if(P.x>L()-5)P.vx-=26*dt;if(d.t<=0){d.st='dawn';d.t=2.6;SFX.roar();SFX.roar();view.shake=1;say('Gloam. The light was never yours. When he tires, bite it.',5.5)}}
+ else if(d.st==='dawn'){lit(d.t>.8?8.5:3.4,14);d.hang=[1.85,.62];open=d.t>.7?.95:.2;d.shake=.05;glow=1;P.inv=Math.max(P.inv,.2);if(P.x>L()-5)P.vx-=26*dt;if(d.t<=0){d.st='loom';d.t=.9}}
+ else if(d.st==='loom'){go(d.hx,4.5);lit(3.3);glow=.45;d.hang=[2.05,.2+.05*Math.sin(time.value*2)];open=.16;if(d.t<=0&&Math.abs(d.x-d.hx)<.3&&!P.dead){d.st=PLAN[d.turn++%PLAN.length];d.t={inhale:2.6,surge:1.25,dark:2.7}[d.st];if(d.st==='surge')d.st='coil';SFX.roar()}}
+ else if(d.st==='inhale'){open=1;glow=.7;lit(5.6);d.hang=[1.95,.42];const mx=L()+1.4,my=d.y-.3,a=mx-P.x,b=my-P.y,q=hyp(a,b)||1,held=part('fins').grip&&P.y<floor(P.x)+1.6;if(held)tip('gust','Your fins hold the rock. Nothing can drag you.',3);if(!held&&!P.dead){P.vx+=a/q*17*dt;P.vy+=b/q*9*dt}for(let i=0;i<2;i++)if(rnd()<dt*40){const u=3+rnd()*9,w=(rnd()-.5)*7,o=B[bi=(bi+1)%130];Object.assign(o,{l:.7,x:mx-u,y:my+w,vx:u*2,vy:-w*1.9,s:.06,g:0,c:rnd()<.3?'#a8f2ff':'#4f8580'})}
   if(q<1.9||d.t<=0){if(P.x>L()-1.1&&!P.dead){hurt(GLOAM.hit+2,-3,.4);P.vx=-13}d.st='snap';d.t=.4;SFX.crash();view.shake=.7}}
- else if(d.st==='snap'){open=0;if(d.t<=0){d.st='tired';d.t=3.4}}
- else if(d.st==='coil'){go(d.hx+2,3);open=.55;d.hang=[1.75,.7];d.shake=.05;glow=.6+.4*Math.sin(time.value*26);if(d.t<=0){d.st='surge';d.t=.62;SFX.roar();SFX.crash()}}
- else if(d.st==='surge'){d.x-=11.5*dt;open=.95;if(P.x>L()-.5&&!P.dead&&P.inv<=0){hurt(GLOAM.hit,-3,P.y>d.y?1:-.6);P.vx=-14}if(rnd()<dt*50)puff(L()+rnd()*3,floor(L())+rnd()*4,1,1,'#a3b8a0',.08);if(d.t<=0){d.st='tired';d.t=3.2;view.shake=.6;SFX.crash()}}
- else if(d.st==='dark'){d.r=Math.max(0,d.r-dt*30);d.hang=[2.05+.25*Math.sin(time.value*2.3),.25+.3*Math.sin(time.value*3.1)];glow=d.t<1?.8:0;tip('dark','He put himself out. Watch the light, and get back.',3);if(d.t<=0){d.st='coil';d.t=.8}}
- else if(d.st==='tired'){d.r=Math.min(26,d.r+dt*20);open=.3+.12*Math.sin(time.value*5);d.hang=[2.15,(floor(L()-2)+2.1-d.y)/GLOAM.s];d.y=lerp(d.y,floor(d.hx-6)+3.1,dt*2);if(d.t<=0){d.st='loom';d.t=.8}}
- else if(d.st==='dying'){open=.6+.3*Math.sin(d.t*9);d.shake=d.t>2.6?.12:0;d.x+=dt*(d.t<3?2.2:0);d.y-=dt*(d.t<3?.9:0);d.tilt=lerp(d.tilt||0,.16,dt);d.r=Math.max(0,d.r-dt*7);d.halo=clamp(d.t/3);glow=clamp((d.t-1.2)*.8);if(d.t<=0){f.show(false);d.root.visible=false;d.live=false;d.on=false;d.st='none';d.halo=0;d.tilt=0;f.lure.visible=true;world.remove(d.root);G.best.deep=1;for(let i=0;i<3;i++)drop('meat',gem.x-3+i*.9,3,14,{keep:1});for(let i=0;i<2;i++)drop('marrow',gem.x-2.4+i,3.6,1,{keep:1});save();say(G.cry[A.slot]?'Gloam is gone. The dark is only dark now.':'Gloam is gone. The light is yours after all. Bite it.',5);return}}
+ else if(d.st==='snap'){open=0;lit(6,30);glow=.7;if(d.t<=0){d.st='tired';d.t=3.4}}
+ // before he comes, the light chokes down to a spark and only the eye and the teeth are left
+ else if(d.st==='coil'){go(d.hx+1.6,3);lit(.9,12);open=.5;d.hang=[1.8,.5];d.shake=.05;glow=1;glint=.5+.25*Math.sin(time.value*26);if(d.t<=0){d.st='surge';d.t=.62;SFX.roar();SFX.crash()}}
+ else if(d.st==='surge'){d.x-=10*dt;lit(9,60);open=.95;glow=1;if(P.x>L()-.5&&!P.dead&&P.inv<=0){hurt(GLOAM.hit,-3,P.y>d.y?1:-.6);P.vx=-14}if(rnd()<dt*50)puff(L()+rnd()*3,floor(L())+rnd()*4,1,1,'#a3b8a0',.08);if(d.t<=0){d.st='tired';d.t=3.2;view.shake=.6;SFX.crash()}}
+ else if(d.st==='dark'){lit(0,20);d.hang=[2.05+.25*Math.sin(time.value*2.3),.25+.3*Math.sin(time.value*3.1)];glow=d.t<1.1?1:0;tip('dark','He put his light out. Get back, and watch for the eye.',3);if(d.t<=0){d.st='coil';d.t=.8}}
+ else if(d.st==='tired'){lit(6.2,20);glow=.3;open=.3+.12*Math.sin(time.value*5);d.hang=[2.15,(floor(L()-2)+2.1-d.y)/GLOAM.s];d.y=lerp(d.y,floor(d.hx-6)+3.1,dt*2);if(d.t<=0){d.st='loom';d.t=.8}}
+ // his light is on the floor now, and he backs out of it
+ else if(d.st==='dying'){open=.6+.3*Math.sin(d.t*9);d.shake=d.t>2.8?.12:0;d.x+=dt*(d.t<3?2.6:0);glow=clamp((d.t-.8)*.8);dark=clamp(d.t*.7);lit(d.t>3?6.5:4.2,5);if(d.t<=0){Object.assign(d,{seen:false,live:false,on:false,st:'none'});G.best.deep=1;for(let i=0;i<3;i++)drop('meat',gem.x-3+i*.9,3,14,{keep:1});drop('marrow',gem.x-2.4,3.6,1,{keep:1});save();say(G.cry[A.slot]?'Gloam is gone. The dark is only dark now.':'Gloam is gone. The light is yours after all. Bite it.',5);return}}
  if(d.st!=='tired'&&d.st!=='dying')d.y=lerp(d.y,floor(d.hx-6)+3.5,dt*2);
  // he is a wall of fish: nobody swims past him
  if(d.on&&!P.dead&&d.st!=='hush'&&d.st!=='dying'){const w=L()+(d.st==='inhale'?1.6:.2);if(P.x>w){P.x=lerp(P.x,w,dt*10);P.vx=Math.min(P.vx,0)}}
- d.open=lerp(d.open,open,1-Math.exp(-dt*(d.st==='snap'?30:7)));f.eyeM.emissiveIntensity=glow*.9+d.flash*.6;deepDraw(dt)}
+ d.open=lerp(d.open,open,1-Math.exp(-dt*(d.st==='snap'?30:7)));d.glow=lerp(d.glow,Math.max(glow,d.flash*.8),1-Math.exp(-dt*9));d.glint=lerp(d.glint,glint,1-Math.exp(-dt*12));d.dark=d.st==='lure'?dark:lerp(d.dark,dark,1-Math.exp(-dt*3));if(d.st==='dying'){d.lx=lerp(d.lx,G.cry[A.slot]?d.lx:gem.x,dt*4);d.ly=lerp(d.ly,floor(gem.x)+gem.y+1,dt*4)}else deepMove(dt)}
 
 /* ---------- the player ---------- */
 // left alone for 25 seconds, the fish comes up to the glass for a look at whoever is out there
@@ -376,7 +382,7 @@ function step(dt){time.value+=dt;if(sayT>0&&(sayT-=dt)<=0)$('#say').classList.re
  if(rnd()<dt*7){const x=view.x+(rnd()-.5)*16;puff(x,floor(x)+.1,1,.35,rnd()<.5?'#f0701c':'#b8330f',.05,1.1)}
  // camera: one pixel scale everywhere, so it scrolls instead of zooming
  const vh=H/U,half=W/U/2,k=1-Math.exp(-dt*3.2),giant=deep.on&&deep.st!=='dying',big=giant?{x:Math.max(deep.x-8,deep.hx-9.5)}:mini.on?mini:boss,fight=giant||mini.on||boss.on||boss.st==='gone';let tx=P.x+P.f*1.5+P.vx*.12,ty=clamp(P.y+.1,Math.min(floor(P.x-1.5),floor(P.x),floor(P.x+1.5))+vh/2-1.3,Math.max(TOP-vh/2+.55,floor(P.x)+vh/2-1.3));if(G.mode==='title'){tx=P.x-half*.42;ty=vh/2-1.3}
- if(fight){tx=!giant&&!mini.on&&boss.st==='gone'?P.x:clamp((P.x+big.x)/2,P.x-half+3.6,P.x+half-4.8);const lo=ARENA[0]-1.6+half,hi=ARENA[1]+1.6-half;tx=lo<hi?clamp(tx,lo,hi):(lo+hi)/2}if(deep.on&&deep.st!=='hush'){const show=deep.st==='shade'||deep.st==='dawn'||deep.st==='dying'&&deep.t>1.4;tx=show?deep.x-2.6:ARENA[0]-2+half;ty=deep.y-.35}{const q=giants.view();if(q)[tx,ty]=q}view.x=lerp(view.x,tx,k);view.y=lerp(view.y,ty,k);view.shake=Math.max(0,view.shake-dt*1.6)}
+ if(fight){tx=!giant&&!mini.on&&boss.st==='gone'?P.x:clamp((P.x+big.x)/2,P.x-half+3.6,P.x+half-4.8);const lo=ARENA[0]-1.6+half,hi=ARENA[1]+1.6-half;tx=lo<hi?clamp(tx,lo,hi):(lo+hi)/2}if(deep.on&&deep.st!=='hush'){const show=deep.st==='shade'||deep.st==='dawn'||deep.st==='dying'&&deep.t>1.4;tx=ARENA[0]-2+half+(show?2.4:0);ty=deep.y-.35}{const q=giants.view();if(q)[tx,ty]=q}view.x=lerp(view.x,tx,k);view.y=lerp(view.y,ty,k);view.shake=Math.max(0,view.shake-dt*1.6)}
 let labT=0;function labStep(dt){labT+=dt;time.value+=dt;beatT+=dt;if(beatT>1/15){beat.value=time.value;model.update(beatT,{speed:4.5,open:sel.slot==='teeth'?Math.max(0,Math.sin(labT*2.6)):.05});beatT=0}{const q=$('#mini'),k=W/LW/U;model.root.scale.setScalar(q.offsetWidth*k/5.6);model.root.position.set((q.offsetLeft+q.offsetWidth*.52)*k,-(q.offsetTop+q.offsetHeight*.55)*k,0)};model.root.rotation.set(.06,steps(Math.sin(labT*.55)*.4+(sel.slot==='tail'?.15:-.25),16),0)}
 
 /* ---------- screen, input ---------- */
@@ -399,17 +405,17 @@ const keys={};const keyMove=()=>{const x=(keys.ArrowRight||keys.d?1:0)-(keys.Arr
 addEventListener('keydown',e=>{if(e.repeat)return;keys[e.key]=1;if(e.key===' '||e.key==='j'){if(G.mode==='play'||G.mode==='map'||G.mode==='memory'){e.preventDefault();press()}}else if(e.key==='e'){G.mode==='menu'?shut():openMenu()}else if(e.key==='Escape'||e.key==='p'){G.mode==='menu'?shut():G.mode==='pause'?go():hold()}else keyMove()});addEventListener('keyup',e=>{keys[e.key]=0;if(e.key===' '||e.key==='j')release();else keyMove()});
 
 /* ---------- evolution tree ---------- */
-const sel={slot:'teeth',i:1};const cost=p=>`${p.meat} meat${p.marrow?' + 1 Marrow':''}`;
+const sel={slot:'teeth',i:1};const cost=p=>`${p.meat} meat${p.marrow?` + ${p.marrow} Marrow`:''}`;
 // why a part cannot be bought yet, or '' when it can
-const block=(k,i)=>{const p=PARTS[k].list[i];return !G.cry[k]&&i?`Needs the ${WORD[k]} crystal`:G.size<p.tier?`Eat ${STAGES[p.tier].eat-G.eaten} more meat to grow`:p.req&&!G.own[k][p.req]?`Needs ${PARTS[k].list[p.req].name}`:G.meat<p.meat?`Needs ${p.meat-G.meat} more meat`:G.marrow<(p.marrow||0)?'Needs 1 Marrow':''};
+const block=(k,i)=>{const p=PARTS[k].list[i];return !G.cry[k]&&i?`Needs the ${WORD[k]} crystal`:G.size<p.tier?`Eat ${STAGES[p.tier].eat-G.eaten} more meat to grow`:p.req&&!G.own[k][p.req]?`Needs ${PARTS[k].list[p.req].name}`:G.meat<p.meat?`Needs ${p.meat-G.meat} more meat`:G.marrow<(p.marrow||0)?`Needs ${p.marrow-G.marrow} more Marrow`:''};
 const nodes=Object.entries(PARTS).flatMap(([k,s])=>s.list.map((p,i)=>i?{k,i,p}:0).filter(Boolean));
 $('#tabs').innerHTML=Object.entries(PARTS).map(([k,s])=>`<button id="t-${k}"><b>${s.name}</b><small></small></button>`).join('');for(const k in PARTS)$('#t-'+k).onclick=()=>pick(k,suggest(k));
 // the part to show first in a branch: the next one you can afford, else the next one along, else what you wear
 const suggest=k=>{const l=nodes.filter(n=>n.k===k&&!G.own[k][n.i]);return(l.find(n=>!block(k,n.i))||l[0]||{i:G.worn[k]}).i};
-const HEAD=[()=>'Born with',...STAGES.map((s,i)=>()=>G.size>=i?s.name:`${s.name}: eat ${s.eat-G.eaten}`),()=>'+ 1 Marrow'];let shown='',heads=[];
+const HEAD=[()=>'Born with',...STAGES.map((s,i)=>()=>G.size>=i?s.name:`${s.name}: eat ${s.eat-G.eaten}`),()=>'Rare'];let shown='',heads=[];
 // draws one body part's tree: only the columns it uses, so every box stays large
 function branch(k){shown=k;const L=PARTS[k].list,top=L[1].lane,cols=[-1,...new Set(L.slice(1).map(p=>p.col))].sort((a,b)=>a-b),N=cols.length,rows=Math.max(...L.slice(1).map(p=>p.lane-top))+1;heads=cols;
- const cx=p=>(cols.indexOf(p.col??-1)+.5)/N*100,cy=p=>((p.lane??top)-top+.5)/rows*100,hw=43/N;$('#web').style.setProperty('--n',N);$('#web').style.setProperty('--r',rows);$('#cols').style.setProperty('--n',N);
+ const cx=p=>(cols.indexOf(p.col??-1)+.5)/N*100,cy=p=>((p.lane??top)-top+.5)/rows*100,hw=43/N;$('#web').style.setProperty('--n',N);$('#web').style.setProperty('--r',rows);$('#nodes').classList.toggle('two',rows>1);$('#cols').style.setProperty('--n',N);
  $('#links').innerHTML=L.map((p,i)=>{if(!i)return'';const q=L[p.req||0],x0=cx(q)+hw,x1=cx(p)-hw,m=cx(L[p.req||0])+50/N;return`<path id="w-${i}" d="M${x0} ${cy(q)}H${m}V${cy(p)}H${x1}"/>`}).join('');
  $('#nodes').innerHTML=L.map((p,i)=>`<button id="n-${i}" style="grid-area:${(p.lane??top)-top+1}/${cols.indexOf(p.col??-1)+1}"><span>${p.name}</span><em></em></button>`).join('');L.forEach((_,i)=>$('#n-'+i).onclick=()=>pick(k,i))}
 let from='play';const awake=()=>G.mode==='play'&&!P.dead||G.mode==='map'&&!(M.intro>0);
@@ -419,7 +425,7 @@ function pick(slot,i){if(slot!==sel.slot)model.wear(sel.slot,look(sel.slot,G.wor
 function drawMenu(){const k=sel.slot,L=PARTS[k].list;{const f=$('#form');f.hidden=!Object.values(FORMS).some(q=>G.found[q.from]);f.textContent=`Form: ${G.form?FORMS[G.form].name:G.size>1?'Ember':'Tad'}`}if(shown!==k)branch(k);$('#mm').textContent=`${G.meat} meat, ${G.marrow} Marrow`;
  for(const s in PARTS){const t=$('#t-'+s);t.setAttribute('aria-pressed',s===k);t.className=nodes.some(n=>n.k===s&&!G.own[s][n.i]&&!block(s,n.i))?'can':G.cry[s]?'':'off';t.lastChild.textContent=G.cry[s]?PARTS[s].list[G.worn[s]].name:'Dormant'}
  $('#cols').innerHTML=heads.map(c=>`<b class="${c<0||G.size>=Math.min(c,2)?'on':''}">${HEAD[c+1]()}</b>`).join('');
- L.forEach((p,i)=>{const own=G.own[k][i],on=G.worn[k]===i,b=own?'':block(k,i),shut=!own&&(!G.cry[k]||G.size<p.tier||p.req&&!G.own[k][p.req]),n=$('#n-'+i);n.className=[p.marrow?'rare':'',own?'own':shut?'shut':b?'':'can',on?'worn':'',sel.i===i?'see':''].join(' ');n.lastChild.textContent=on?'Wearing':own?'Owned':p.meat+' meat';if(i)$('#w-'+i).setAttribute('class',own?'own':shut?'':'can')});
+ L.forEach((p,i)=>{const own=G.own[k][i],on=G.worn[k]===i,b=own?'':block(k,i),shut=!own&&(!G.cry[k]||G.size<p.tier||p.req&&!G.own[k][p.req]),n=$('#n-'+i);n.className=[p.marrow?'rare':'',own?'own':shut?'shut':b?'':'can',on?'worn':'',sel.i===i?'see':''].join(' ');n.lastChild.innerHTML=on?'Wearing':own?'Owned':p.meat+' meat'+(p.marrow?` <b class="mw">+${p.marrow}</b>`:'');if(i)$('#w-'+i).setAttribute('class',own?'own':shut?'':'can')});
  const p=L[sel.i],own=G.own[k][sel.i],on=G.worn[k]===sel.i,b=on?'Wearing':own?(P.atNest!=null?'':'Swap at a nest'):block(k,sel.i),go=$('#grow1');
  $('#pn').textContent=p.name;$('#pg').textContent=p.gives||'Nothing there yet.';$('#pc').textContent=G.cry[k]||own?p.costs||'':`The crystal is in ${AREAS.find(a=>a.slot===k).name}.`;go.textContent=b||(own?'Wear':'Grow: '+cost(p));go.disabled=!!b;
  $('#trade').hidden=!G.marrow;$('#trade').textContent='1 Marrow for 25 meat'}
