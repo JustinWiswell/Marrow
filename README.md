@@ -23,6 +23,9 @@ Then open http://localhost:8000 for the game, or http://localhost:8000/parts/ fo
 | `gloam.js` | Gloam the angler: painted once, then lit pixel by pixel by the light he carries, so most of him stays in the dark |
 | `stilts.js` | Stilts the spider: its walk out of the distance, how it is lit by the crystal on its back, and the fight |
 | `stilts.art.js` | Its body and legs, sculpted by `concepts/stilts-bake.c` and packed. Generated, not for reading |
+| `flue.js` | Flue the worm and its two young: the gopher round, the strikes, the fire that lights them, and the chimney it leaves behind |
+| `flue.art.js` | Their sculpted pieces, packed. Made by `concepts/flue-bake.c` |
+| `pieces.js` | Draws sculpted pieces turned, stretched and lit by any number of small lights |
 | `sculpt.js` | The clay he is made from: outlines puffed up into shapes that a moving light can fall across |
 | `dens.js` | The secrets: twelve dens, what opens each one, how they are painted, and what they give |
 | `memories.js` | The six wordless scenes shown by the visitors' wreckage, always in the same order |
